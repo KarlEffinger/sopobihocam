@@ -127,7 +127,8 @@ bool sendHealthMail(float batt_v, uint32_t conn_count,
   msg.headers.add(rfc822_to, cfg.mail_to);
 
   // Modus-Text für Plaintext und HTML
-  const char *modeLabel = (cfg.mode == 0) ? "Täglich (1x pro Tag)" : "Aktiv (regelmäßiges Polling)";
+  String modeLabel = (cfg.mode == 0) ? String("Täglich (1x pro Tag)")
+                                     : "Intervall (alle " + String(cfg.sleep_interval_s) + " s)";
 
   // Plaintext-Fallback
   String body = "Sopobihocam – täglicher Status-Bericht\r\n\r\n"
@@ -155,7 +156,7 @@ bool sendHealthMail(float batt_v, uint32_t conn_count,
                 "<a href=\"mailto:" + cfg.mail_user + "?subject=" + encodedCmd + "\""
                 " style=\"background:#2a7ae2;color:#fff;padding:10px 20px;"
                 "border-radius:4px;text-decoration:none;font-size:0.95em;\">"
-                "&rarr; Auf regelm&auml;&szlig;iges Aufwachen umschalten"
+                "&rarr; Auf Intervall-Modus umschalten"
                 "</a></p>";
   }
 

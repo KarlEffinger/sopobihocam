@@ -33,6 +33,7 @@ bool apMode = false;
 uint8_t ledCurrentPct = 0;
 bool rgbBlinking = false;
 volatile bool streamClientConnected = false;
+bool  serviceSession = false;  // Wartungsfenster nach manuellem Start (Web-UI trotz Modus 0)
 float batt_v_at_boot = 0.0f;  // Batteriespannung beim Boot (für Nacht-Health-Mail)
 
 void setup() {
@@ -133,6 +134,15 @@ void setup() {
     logLine("[BOOT] Keine WiFi-SSID – überspringe Modus 0, starte AP/Web-UI zur Konfiguration\n");
     dailyMode = false;
   }
+  // Wartungsfenster: Nach manuellem Einschalten/Reset (nicht nach Timer-Wake, Brownout oder
+  // Absturz) läuft auch im täglichen Modus einmalig die Web-UI, sonst käme man nie an die
+  // Einstellungen. Der gespeicherte Modus bleibt unverändert.
+  esp_reset_reason_t rr = esp_reset_reason();
+  if (dailyMode && (rr == ESP_RST_POWERON || rr == ESP_RST_EXT)) {
+    logLine("[BOOT] Manueller Start – Wartungsfenster (Web-UI) trotz Modus 0\n");
+    serviceSession = true;
+    dailyMode = false;
+  }
   if (dailyMode) {
     logLine("[BOOT] Modus 0 (täglich) – Kamera init\n");
 
@@ -143,24 +153,30 @@ void setup() {
     }
 
     // WiFi verbinden – bei Fehler direkt in Nachtschlaf
+    oledMessage("Verbinde WLAN ...");
     if (!connectSTA(WIFI_STA_TIMEOUT_MS)) {
+      oledMessage("Kein WLAN");
       logLine("[BOOT] Modus 0: kein WiFi – Nachtschlaf\n");
       if (cameraOk) esp_camera_deinit();
       enterNightSleep();
       return;
     }
 
+    oledMessage("WLAN verbunden");
     // NTP synchronisieren (für korrekte Zeitstempel und secondsUntilMorning())
     syncNTP();
+    oledMessage("Zeit synchronisiert");
 
     // Morgen-Health-Mail senden (einmal pro Tag, enthält mailto-Umschalt-Link)
     logLine("[BOOT] Modus 0 – sende Health-Mail\n");
+    oledMessage("Mail ...");
     checkAndSendMorningHealthMail(batt_v_at_boot);
 
     // IMAP prüfen: Befehlsmail vorhanden → auf Modus 1 (aktiv) umschalten
     logLine("[BOOT] Modus 0 – prüfe IMAP auf Befehlsmail\n");
+    oledMessage("Postfach ...");
     if (checkImapForCommand()) {
-      logLine("[BOOT] Modus 0 → 1: Befehlsmail empfangen, wechsle auf aktiven Modus\n");
+      logLine("[BOOT] Modus 0 → 1: Befehlsmail empfangen, wechsle auf Intervall-Modus\n");
       cfg.mode = 1;
       saveConfig();
       // Kurzer DeepSleep: beim nächsten Wake startet Modus 1
@@ -248,8 +264,12 @@ void loop() {
   }
 
   // Sleep wenn kein Stream-Client verbunden und keine Web-UI-Aktivität
+  // Im AP-Modus (Erstkonfiguration, kein WiFi) deutlich länger wach bleiben, damit man sich
+  // mit dem Handy verbinden und die Web-UI öffnen kann. Heartbeat/BOOT-Taste verlängern weiter.
+  unsigned long wakeWindowMs = (unsigned long)cfg.wait_for_client_s * 1000UL;
+  if ((apMode || serviceSession) && wakeWindowMs < AP_WAKE_MS) wakeWindowMs = AP_WAKE_MS;
   if (!streamClientConnected &&
-      millis() - lastClientActivity > (unsigned long)cfg.wait_for_client_s * 1000UL) {
+      millis() - lastClientActivity > wakeWindowMs) {
     if (!apMode && isNightTime()) {
       logLine("[LOOP] Nachtfenster (%02d:00–%02d:00) – Nachtschlaf\n",
               cfg.sleep_end_h, cfg.sleep_start_h);

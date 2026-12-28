@@ -36,6 +36,14 @@ bool connectSTA(unsigned long timeout_ms) {
   return true;
 }
 
+// WLAN-Signalqualität in Prozent (1–100), -1 = nicht mit einem Heimnetz verbunden.
+// Skala: -50 dBm = 100 %, -90 dBm = 1 % (darunter wird der Stream unzuverlässig).
+int wifiSignalPercent() {
+  if (apMode || WiFi.status() != WL_CONNECTED) return -1;
+  int q = (WiFi.RSSI() + 90) * 100 / 40;
+  return constrain(q, 1, 100);
+}
+
 // Access Point starten
 void startAP() {
   logLine("[WIFI] Starte Access Point...\n");

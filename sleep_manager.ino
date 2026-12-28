@@ -15,6 +15,7 @@ int cmpUint32(const void *a, const void *b) {
 // Aktualisiert rtc_ntp_accum_s (Sleep-Dauer + bisherige Wake-Zeit).
 static void shutdownAndSleep(uint32_t sleep_s) {
   rgbBlinking = false;
+  oledSleepNotice(sleep_s);   // Display (falls an) noch kurz lesbar halten
   oledOff();
   fadeLedOff();
   WiFi.disconnect(true);

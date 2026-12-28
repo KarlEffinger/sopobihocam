@@ -4,8 +4,11 @@
 
 // Kamera initialisieren (max. CAMERA_MAX_RETRIES Versuche)
 bool initCamera() {
-  camera_config_t config;
+  // Komplett nullen: neuere esp32-camera-Versionen haben Zusatzfelder (z. B. jpeg_buffer_size,
+  // sccb_i2c_port); Stack-Müll darin lässt die Frame-Buffer-Allokation fehlschlagen.
+  camera_config_t config = {};
   config.ledc_channel = LEDC_CHANNEL_0;
+  config.jpeg_buffer_size = 0;   // 0 = automatisch (Breite*Höhe/5)
   config.ledc_timer   = LEDC_TIMER_0;
   config.pin_d0       = CAM_PIN_D0;
   config.pin_d1       = CAM_PIN_D1;
@@ -45,9 +48,25 @@ bool initCamera() {
   // Kamera-Rails (AXP2101) einschalten, bevor die Kamera angesprochen wird
   pmuCameraPower(true);
 
+  // Speicher-Diagnose (PSRAM-Allokation der Frame-Buffer schlug auf dem LILYGO fehl)
+  logLine("[CAM] PSRAM gesamt=%u frei=%u groesster Block=%u | Heap frei=%u\n",
+          (unsigned)ESP.getPsramSize(), (unsigned)ESP.getFreePsram(),
+          (unsigned)ESP.getMaxAllocPsram(), (unsigned)ESP.getFreeHeap());
+
   // Init mit Retries
   esp_err_t err;
   for (int attempt = 1; attempt <= CAMERA_MAX_RETRIES; attempt++) {
+    if (attempt == 2 && psramFound()) {
+      // Fallback 1: nur ein Frame-Buffer, GRAB_WHEN_EMPTY
+      config.fb_count  = 1;
+      config.grab_mode = CAMERA_GRAB_WHEN_EMPTY;
+      logLine("[CAM] Fallback 1: fb_count=1\n");
+    } else if (attempt == 3) {
+      // Fallback 2: kleine Auflösung
+      config.frame_size = FRAMESIZE_QVGA;
+      config.fb_count   = 1;
+      logLine("[CAM] Fallback 2: QVGA, fb_count=1\n");
+    }
     err = esp_camera_init(&config);
     if (err == ESP_OK) {
       logLine("[CAM] Init erfolgreich (Versuch %d)\n", attempt);

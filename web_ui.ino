@@ -8,393 +8,228 @@
 WebServer server(80);
 
 // --- HTML-Seite als PROGMEM ---
-const char CONFIG_PAGE[] PROGMEM = R"rawliteral(
-<!DOCTYPE html>
-<html lang="de">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Sopobihocam Konfiguration</title>
+const char CONFIG_PAGE[] PROGMEM = R"rawliteral(<!DOCTYPE html>
+<html lang="de"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Sopobihocam</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: Arial, sans-serif; background: #1a1a2e; color: #eee;
-         max-width: 600px; margin: 0 auto; padding: 16px; }
-  h1 { text-align: center; color: #e94560; margin-bottom: 20px; font-size: 1.4em; }
-  h2 { color: #0f3460; background: #e94560; padding: 8px 12px; margin: 16px -4px 12px;
-       border-radius: 4px; font-size: 1em; }
-  label { display: block; margin: 8px 0 4px; font-size: 0.9em; color: #ccc; }
-  input[type=text], input[type=password], input[type=number] {
-    width: 100%; padding: 8px; border: 1px solid #444; border-radius: 4px;
-    background: #16213e; color: #eee; font-size: 0.95em; }
-  input[type=range] {
-    width: 100%; accent-color: #e94560; cursor: pointer; margin-top: 6px; }
-  .row { display: flex; gap: 8px; align-items: flex-end; }
-  .row > div { flex: 1; }
-  button { padding: 10px 16px; border: none; border-radius: 4px; cursor: pointer;
-           font-size: 0.95em; margin-top: 8px; }
-  .btn-save { background: #e94560; color: #fff; width: 100%; margin-top: 20px; }
-  .btn-cal { background: #0f3460; color: #fff; }
-  .info { background: #16213e; border: 1px solid #333; border-radius: 4px;
-          padding: 10px; margin: 8px 0; font-size: 0.9em; }
-  .batt-display { font-size: 1.3em; color: #e94560; font-weight: bold; }
-  #status { text-align: center; margin-top: 12px; color: #53d769; font-weight: bold; }
-  .result { margin-top: 6px; font-size: 0.9em; color: #53d769; font-weight: bold; min-height: 1.2em; }
-  .tabs { display:flex; gap:4px; margin-bottom:4px; flex-wrap:wrap;
-          position:sticky; top:0; z-index:10; background:#1a1a2e; padding:8px 0 4px; }
-  .tab-btn { background:#16213e; color:#ccc; flex:1; padding:10px 4px; font-size:0.85em; min-width:0;
-             border:1px solid #333; border-radius:4px 4px 0 0; margin:0; }
-  .tab-btn.active { background:#e94560; color:#fff; border-color:#e94560; }
-</style>
-</head>
-<body>
-<h1>Sopobihocam</h1>
+:root{--bg:#eef1ec;--f:#fbfcfa;--t:#1c2a26;--t2:#566860;--l:#d0d9d2;--a:#2f66b3;--ac:#fff;--w:#e8b520;--bad:#b3362f}
+@media(prefers-color-scheme:dark){:root{--bg:#121a17;--f:#1a2420;--t:#e6eee9;--t2:#9fb0a8;--l:#2c3a34;--a:#6ea3ec;--ac:#0f1a14;--bad:#ef7d75}}
+*{box-sizing:border-box;margin:0}
+body{font:16px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--t);max-width:600px;margin:0 auto;padding:0 14px 96px}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 2px 8px}
+h1{font-size:20px}
+.mode{font-size:13px;padding:4px 10px;border-radius:99px;background:var(--f);border:1px solid var(--l)}
+.tabs{display:flex;position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--l)}
+.tabs button{flex:1;min-height:46px;border:0;background:none;color:var(--t2);font:inherit;font-weight:600;border-bottom:3px solid transparent;cursor:pointer}
+.tabs button[aria-selected=true]{color:var(--t);border-color:var(--a)}
+.p{display:none;padding-top:14px}.p.on{display:block}
+.view{position:relative;aspect-ratio:4/3;background:#000;border-radius:14px;overflow:hidden}
+.view img{width:100%;height:100%;object-fit:contain;display:block}
+#chip{position:absolute;left:10px;top:10px;font-size:13px;padding:3px 10px;border-radius:99px;background:rgba(0,0,0,.7);color:#fff}
+.card{background:var(--f);border:1px solid var(--l);border-radius:12px;padding:2px 14px 6px;margin:12px 0}
+.card h2{font-size:15px;padding:12px 0 4px}
+.r{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-top:1px solid var(--l)}
+.r span{color:var(--t2)}.r b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+label{display:block;font-size:14px;color:var(--t2);margin:12px 0 4px}
+input[type=text],input[type=password],input[type=number]{width:100%;min-height:48px;padding:8px 12px;font:inherit;color:var(--t);background:var(--bg);border:1px solid var(--l);border-radius:10px}
+:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+.hint{font-size:13px;color:var(--t2);margin-top:4px}
+.b{display:flex;align-items:center;justify-content:center;min-height:48px;padding:0 16px;margin:10px 0;border-radius:10px;border:1px solid var(--l);background:var(--bg);color:var(--t);font:inherit;font-weight:600;cursor:pointer;text-decoration:none;width:100%}
+.b.pri{background:var(--a);color:var(--ac);border-color:var(--a)}
+.two{display:flex;gap:10px}.two>*{flex:1}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0}
+.swb{flex:none;width:68px;height:40px;border-radius:20px;border:1px solid var(--l);background:var(--bg);position:relative;cursor:pointer;padding:0;transition:background .15s}
+.swb::after{content:"";position:absolute;top:3px;left:3px;width:32px;height:32px;border-radius:50%;background:var(--t2);transition:transform .15s}
+.swb[aria-checked=true]{background:var(--w);border-color:var(--w)}
+.swb[aria-checked=true]::after{transform:translateX(28px);background:#1c2a26}
+#irt{font-weight:600;margin-right:10px}
+.chk{display:flex;align-items:center;gap:12px;min-height:44px;margin:0;font-size:16px;color:var(--t)}
+.chk input{width:22px;height:22px;accent-color:var(--a)}
+.note{border-left:4px solid var(--w);background:var(--f);padding:10px 12px;border-radius:0 10px 10px 0;margin:12px 0}
+.note a{color:var(--a)}
+.res{min-height:1.3em;font-size:14px;margin-bottom:8px}
+#bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--l);padding:10px 14px}
+#bar.h{display:none}
+#bar div{max-width:600px;margin:0 auto;display:flex;gap:12px;align-items:center}
+#bar .b{width:auto;min-width:130px;margin:0}
+#msg{flex:1;font-size:14px}
+progress{width:100%;height:10px;accent-color:var(--a)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header><h1>Sopobihocam</h1><span class="mode">%MODE_SHORT%</span></header>
+<nav class="tabs" role="tablist">
+<button id="t0" role="tab" aria-selected="true" onclick="tab(0)">Live</button>
+<button id="t1" role="tab" aria-selected="false" onclick="tab(1)">Zeitplan</button>
+<button id="t2" role="tab" aria-selected="false" onclick="tab(2)">Mail</button>
+<button id="t3" role="tab" aria-selected="false" onclick="tab(3)">System</button>
+</nav>
 
-<div class="tabs">
-  <button class="tab-btn active" onclick="showTab(0)">&#127909; Kamera</button>
-  <button class="tab-btn" onclick="showTab(1)">&#9201; Zeitplan</button>
-  <button class="tab-btn" onclick="showTab(2)">&#9993; Mail</button>
-  <button class="tab-btn" onclick="showTab(3)">&#9881; System</button>
-</div>
+<section id="p0" class="p on">
+<div class="view"><img id="preview" alt="Live-Bild aus dem Nistkasten"><span id="chip">Verbinde …</span></div>
+<div class="note" style="display:%SETUP_HINT_DISPLAY%"><b>Noch kein WLAN eingerichtet.</b><br>Trag die WLAN-Daten unter <a href="#" onclick="tab(3);return false">System</a> ein, damit die Kamera ins Heimnetz findet.</div>
+<div class="card"><div class="sw"><div><b>Infrarot-Licht</b><div class="hint">Leuchtet, solange die Kamera wach ist.</div></div>
+<div><span id="irt"></span><button id="ir" class="swb" role="switch" aria-checked="%IR_ON%" aria-label="Infrarot-Licht" onclick="irToggle()"></button></div></div></div>
+<div class="card"><h2>Zustand</h2>
+<div class="r"><span>Akku</span><b id="batt">…</b></div>
+<div class="r"><span>Uhrzeit</span><b id="clock">…</b></div>
+<div class="r"><span>Netz</span><b>%NET_LABEL%</b></div>
+<div class="r"><span>WLAN-Signal</span><b id="sig">…</b></div>
+<div class="r"><span>Modus</span><b>%MODE_LABEL%</b></div></div>
+<a class="b" id="stream" href="#" target="_blank">Stream in neuem Tab öffnen</a>
+</section>
 
-<!-- Tab 0: Kamera -->
-<div class="tab-panel">
-<h2>Live-Vorschau</h2>
-<div style="text-align:center;margin:8px 0">
-  <img id="preview" style="max-width:100%;border-radius:4px;background:#111;min-height:120px" alt="Kamera">
-</div>
-<h2>Beleuchtung</h2>
-<div class="row" style="align-items:center">
-  <div style="flex:3">
-    <label>IR-LED Helligkeit (0 = aus)</label>
-    <input type="range" id="led_brightness" min="0" max="100" value="%LED_BRIGHT%" oninput="setLed(this.value)">
-  </div>
-  <div style="flex:1;text-align:center;font-size:1.2em;color:#e94560;font-weight:bold">
-    <span id="led_pct">%LED_BRIGHT%%</span>
-  </div>
-</div>
-<h2>Stream-URL</h2>
-<div class="info">MJPEG-Stream (Port 81): <a id="stream_url" href="#" target="_blank">--</a></div>
-</div>
+<section id="p1" class="p">
+<div class="card"><h2>Betriebsmodus</h2>
+<div class="r"><span>Aktuell</span><b>%MODE_LABEL%</b></div>
+<div class="sw"><div><b>Intervall-Modus</b><div class="hint" id="mh"></div></div>
+<div><span id="mdt"></span><button id="md" class="swb" role="switch" aria-checked="%MODE_ON%" aria-label="Intervall-Modus" onclick="modeToggle()"></button></div></div>
+<div class="res" id="dmr"></div></div>
+<div class="card"><h2>Wachphasen</h2>
+<label for="wait_for_client">Warten auf Besucher (Sekunden)</label>
+<input type="number" inputmode="numeric" id="wait_for_client" value="%WAIT_CLIENT%" min="5" max="120">
+<div class="hint">Solange bleibt die Kamera nach dem Aufwachen wach. Erlaubt: 5 bis 120.</div>
+<label for="sleep_interval">Schlafdauer zwischen zwei Checks (Sekunden)</label>
+<input type="number" inputmode="numeric" id="sleep_interval" value="%SLEEP_IVL%" min="10" max="3600">
+<div class="hint">Erlaubt: 10 bis 3600.</div></div>
+<div class="card"><h2>Nachtruhe</h2>
+<div class="two"><div><label for="sleep_start_h">Aktiv ab (Uhr)</label>
+<input type="number" inputmode="numeric" id="sleep_start_h" value="%SLEEP_START_H%" min="0" max="23"></div>
+<div><label for="sleep_end_h">Aktiv bis (Uhr)</label>
+<input type="number" inputmode="numeric" id="sleep_end_h" value="%SLEEP_END_H%" min="0" max="23"></div></div>
+<div class="hint">„Ab“ muss vor „bis“ liegen. Außerhalb schläft die Kamera bis zum Morgen.</div></div>
+<div class="card"><h2>Akku</h2>
+<label for="batt_min_v">Warnung unter (Volt)</label>
+<input type="number" inputmode="decimal" id="batt_min_v" value="%BATT_MIN%" step="0.1" min="2.5" max="4.2">
+<div id="bw" style="display:%BATT_WARN_DISPLAY%"><div class="note">Die Akkuwarnung wurde schon gesendet.</div>
+<button class="b" onclick="resetFlag()">Warnung zurücksetzen</button><div class="res" id="bwr"></div></div></div>
+</section>
 
-<!-- Tab 1: Zeitplan -->
-<div class="tab-panel" style="display:none">
-<h2>Betriebsmodus</h2>
-<div class="info">Modus: <b id="mode_label">%MODE_LABEL%</b></div>
-<div id="setmode_section" style="display:%SETMODE_DISPLAY%">
-  <button class="btn-cal" onclick="setDailyMode()" style="margin-top:8px">Zur&uuml;ck auf t&auml;glich</button>
-  <div class="result" id="setmode_result"></div>
-</div>
-<h2>Streaming</h2>
-<label>Wartezeit auf ersten Client (5&ndash;120 Sekunden)</label>
-<input type="number" id="wait_for_client" value="%WAIT_CLIENT%" min="5" max="120">
-<label>Schlafintervall zwischen Checks (10&ndash;3600 Sekunden)</label>
-<input type="number" id="sleep_interval" value="%SLEEP_IVL%" min="10" max="3600">
-<h2>Nachtruhe</h2>
-<div class="info">Aktuelle Uhrzeit: <span id="time_display">--:--</span></div>
-<div class="row">
-  <div>
-    <label>Aktiv ab (Uhr, 0&ndash;23)</label>
-    <input type="number" id="sleep_start_h" value="%SLEEP_START_H%" min="0" max="23">
-  </div>
-  <div>
-    <label>Aktiv bis (Uhr, 0&ndash;23)</label>
-    <input type="number" id="sleep_end_h" value="%SLEEP_END_H%" min="0" max="23">
-  </div>
-</div>
-<h2>Batterie</h2>
-<div class="info">
-  Aktuelle Spannung: <span class="batt-display" id="batt_v">--</span> V
-</div>
-<label>Mindestspannung f&uuml;r Warnung (V)</label>
-<input type="number" id="batt_min_v" value="%BATT_MIN%" step="0.1" min="2.5" max="4.2">
-<div id="batt_warn_section" style="display:%BATT_WARN_DISPLAY%">
-  <div class="info" style="color:#e94560;margin-top:8px">&#9888; Batteriewarnung wurde gesendet</div>
-  <button class="btn-cal" onclick="resetMailFlag()">Batteriewarnung zur&uuml;cksetzen</button>
-  <div class="result" id="mail_flag_result"></div>
-</div>
-</div>
+<section id="p2" class="p">
+<div class="card"><h2>Warn- und Statusmail (SMTP)</h2>
+<label for="mail_host">Server</label><input type="text" id="mail_host" value="%MAIL_HOST%" autocapitalize="off">
+<label for="mail_port">Port</label><input type="number" inputmode="numeric" id="mail_port" value="%MAIL_PORT%" min="1" max="65535">
+<label for="mail_user">Benutzer</label><input type="text" id="mail_user" value="%MAIL_USER%" autocapitalize="off">
+<label for="mail_pass">Passwort</label><input type="password" id="mail_pass" value="%MAIL_PASS%">
+<label for="mail_to">Empfänger</label><input type="text" id="mail_to" value="%MAIL_TO%" autocapitalize="off">
+<label class="chk"><input type="checkbox" id="mail_snapshot" %MAIL_SNAPSHOT%> Schnappschuss mitsenden</label>
+<label class="chk"><input type="checkbox" id="mail_log" %MAIL_LOG%> Protokoll mitsenden</label>
+<button class="b" onclick="testMail()">Verbindung testen</button><div class="res" id="tmr"></div></div>
+<div class="card"><h2>Befehlsmail (IMAP)</h2>
+<label for="imap_host">Server</label><input type="text" id="imap_host" value="%IMAP_HOST%" autocapitalize="off">
+<label for="imap_port">Port</label><input type="number" inputmode="numeric" id="imap_port" value="%IMAP_PORT%" min="1" max="65535">
+<label for="imap_cmd">Betreff zum Umschalten auf Intervall</label><input type="text" id="imap_cmd" value="%IMAP_CMD%" autocapitalize="off">
+<div class="hint">Eine Mail mit diesem Betreff an das Konto oben schaltet die Kamera auf Intervall.</div></div>
+</section>
 
-<!-- Tab 2: Mail -->
-<div class="tab-panel" style="display:none">
-<h2>Mail-Warnung</h2>
-<label>SMTP-Host</label>
-<input type="text" id="mail_host" value="%MAIL_HOST%">
-<div class="row">
-  <div>
-    <label>Port</label>
-    <input type="number" id="mail_port" value="%MAIL_PORT%" min="1" max="65535">
-  </div>
-</div>
-<label>Benutzer</label>
-<input type="text" id="mail_user" value="%MAIL_USER%">
-<label>Passwort</label>
-<input type="password" id="mail_pass" value="%MAIL_PASS%">
-<label>Empf&auml;nger</label>
-<input type="text" id="mail_to" value="%MAIL_TO%">
-<label style="display:flex;align-items:center;gap:8px;margin:10px 0;cursor:pointer">
-  <input type="checkbox" id="mail_snapshot" %MAIL_SNAPSHOT%> Schnappschuss mitsenden
-</label>
-<label style="display:flex;align-items:center;gap:8px;margin:10px 0;cursor:pointer">
-  <input type="checkbox" id="mail_log" %MAIL_LOG%> Protokoll mitsenden
-</label>
-<h2>IMAP-Empfang (Befehlsmail)</h2>
-<label>IMAP-Host</label>
-<input type="text" id="imap_host" value="%IMAP_HOST%">
-<label>IMAP-Port</label>
-<input type="number" id="imap_port" value="%IMAP_PORT%" min="1" max="65535">
-<label>Betreff-Befehlsstring (zum Umschalten auf aktiven Modus)</label>
-<input type="text" id="imap_cmd" value="%IMAP_CMD%">
-<button class="btn-cal" onclick="testMail()">Verbindung testen</button>
-<div class="result" id="mail_test_result"></div>
-</div>
+<section id="p3" class="p">
+<div class="card"><h2>WLAN</h2>
+<label for="wifi_ssid">Netzwerkname (SSID)</label><input type="text" id="wifi_ssid" value="%WIFI_SSID%" autocapitalize="off">
+<label for="wifi_pass">Passwort</label><input type="password" id="wifi_pass" value="%WIFI_PASS%">
+<div class="hint">Neue WLAN-Daten gelten ab dem nächsten Start der Kamera.</div></div>
+<div class="card"><h2>Diagnose</h2>
+<div class="r"><span>Protokoll</span><b><span id="ls" style="color:inherit">…</span> von %LOG_MAX_KB% KB</b></div>
+<div class="two"><a class="b" href="/log">Herunterladen</a><button class="b" onclick="clearLog()">Löschen</button></div>
+<div class="res" id="lr"></div></div>
+<div class="card"><h2>Firmware</h2>
+<div class="r"><span>Version</span><b>%FW_VERSION%</b></div>
+<label for="ota_file">Update-Datei (.bin)</label><input type="file" id="ota_file" accept=".bin" style="width:100%;min-height:44px">
+<button class="b" onclick="ota()">Hochladen und neu starten</button>
+<div id="op" style="display:none"><progress id="ob" value="0" max="100"></progress><div class="res" id="os"></div></div></div>
+</section>
 
-<!-- Tab 3: System -->
-<div class="tab-panel" style="display:none">
-<div class="info" style="text-align:center;color:#aaa;font-size:0.85em">Firmware: <b id="fw_ver">%FW_VERSION%</b></div>
-<h2>WLAN</h2>
-<label>SSID</label>
-<input type="text" id="wifi_ssid" value="%WIFI_SSID%">
-<label>Passwort</label>
-<input type="password" id="wifi_pass" value="%WIFI_PASS%">
-<h2>Diagnose</h2>
-<div class="info">Log-Datei: <span id="log_size">--</span> KB / %LOG_MAX_KB% KB</div>
-<div class="row" style="margin-top:8px">
-  <button class="btn-cal" onclick="window.location.href='/log'" style="flex:1">&#128203; Herunterladen</button>
-  <button class="btn-cal" onclick="clearLog()" style="flex:1;background:#555">&#128465; Log l&ouml;schen</button>
-</div>
-<div class="result" id="log_result"></div>
-<h2>Firmware-Update (OTA)</h2>
-<div class="info">Firmware-Datei (.bin) direkt &uuml;ber den Browser hochladen.<br>
-Die Kamera startet nach erfolgreichem Update automatisch neu.</div>
-<input type="file" id="ota_file" accept=".bin" style="width:100%;padding:6px 0;color:#eee;margin:8px 0">
-<button class="btn-cal" onclick="startOTA()">&#128640; Firmware hochladen</button>
-<div id="ota_progress" style="display:none;margin-top:8px">
-  <progress id="ota_bar" value="0" max="100" style="width:100%;accent-color:#e94560;height:8px"></progress>
-  <div id="ota_status" style="text-align:center;margin-top:4px;font-size:0.9em;color:#ccc"></div>
-</div>
-</div>
-
-<button class="btn-save" onclick="saveConfig()">Speichern</button>
-<div id="status"></div>
+<div id="bar" class="h"><div><span id="msg" role="status" aria-live="polite"></span><button class="b pri" onclick="save()">Speichern</button></div></div>
 
 <script>
-function showTab(n) {
-  document.querySelectorAll('.tab-panel').forEach(function(p, i) {
-    p.style.display = i === n ? 'block' : 'none';
-  });
-  document.querySelectorAll('.tab-btn').forEach(function(b, i) {
-    b.classList.toggle('active', i === n);
-  });
-}
-
-function fetchBattery() {
-  fetch('/battery').then(r => r.json()).then(d => {
-    document.getElementById('batt_v').textContent = d.voltage.toFixed(2);
-  }).catch(() => {});
-}
-
-function saveConfig() {
-  var params = new URLSearchParams();
-  params.append('wifi_ssid',      document.getElementById('wifi_ssid').value);
-  params.append('wifi_pass',      document.getElementById('wifi_pass').value);
-  params.append('wait_for_client', document.getElementById('wait_for_client').value);
-  params.append('sleep_interval', document.getElementById('sleep_interval').value);
-  params.append('batt_min_v',     document.getElementById('batt_min_v').value);
-  params.append('mail_host',      document.getElementById('mail_host').value);
-  params.append('mail_port',      document.getElementById('mail_port').value);
-  params.append('mail_user',      document.getElementById('mail_user').value);
-  params.append('mail_pass',      document.getElementById('mail_pass').value);
-  params.append('mail_to',        document.getElementById('mail_to').value);
-  params.append('sleep_start_h',  document.getElementById('sleep_start_h').value);
-  params.append('sleep_end_h',    document.getElementById('sleep_end_h').value);
-  params.append('mail_snapshot',  document.getElementById('mail_snapshot').checked ? '1' : '0');
-  params.append('mail_log',       document.getElementById('mail_log').checked ? '1' : '0');
-  params.append('imap_host',      document.getElementById('imap_host').value);
-  params.append('imap_port',      document.getElementById('imap_port').value);
-  params.append('imap_cmd',       document.getElementById('imap_cmd').value);
-
-  fetch('/save', { method: 'POST', body: params }).then(r => r.json()).then(d => {
-    var el = document.getElementById('status');
-    el.textContent = d.ok ? 'Gespeichert!' : 'Fehler beim Speichern';
-    setTimeout(() => { el.textContent = ''; }, 3000);
-  }).catch(() => {
-    var el = document.getElementById('status');
-    el.textContent = 'Verbindungsfehler';
-    setTimeout(() => { el.textContent = ''; }, 3000);
-  });
-}
-
-function setDailyMode() {
-  var el = document.getElementById('setmode_result');
-  el.textContent = '...';
-  fetch('/setmode?mode=0').then(r => r.json()).then(d => {
-    if (d.ok) {
-      document.getElementById('mode_label').textContent = 'Täglich (1× pro Tag)';
-      document.getElementById('setmode_section').style.display = 'none';
-      el.textContent = 'Modus gespeichert.';
-      setTimeout(() => { el.textContent = ''; }, 3000);
-    } else {
-      el.textContent = 'Fehler';
-      setTimeout(() => { el.textContent = ''; }, 3000);
-    }
-  }).catch(() => { el.textContent = 'Verbindungsfehler'; });
-}
-
-function resetMailFlag() {
-  var el = document.getElementById('mail_flag_result');
-  el.textContent = '...';
-  fetch('/resetmailflag').then(r => r.json()).then(d => {
-    if (d.ok) {
-      document.getElementById('batt_warn_section').style.display = 'none';
-    } else {
-      el.textContent = 'Fehler';
-      setTimeout(() => { el.textContent = ''; }, 3000);
-    }
-  }).catch(() => { el.textContent = 'Verbindungsfehler'; });
-}
-
-function testMail() {
-  var el = document.getElementById('mail_test_result');
-  el.textContent = 'Teste Verbindung...';
-  var params = new URLSearchParams();
-  params.append('mail_host', document.getElementById('mail_host').value);
-  params.append('mail_port', document.getElementById('mail_port').value);
-  params.append('mail_user', document.getElementById('mail_user').value);
-  params.append('mail_pass', document.getElementById('mail_pass').value);
-  fetch('/testmail', { method: 'POST', body: params })
-    .then(r => r.json())
-    .then(d => {
-      el.textContent = d.ok ? 'Verbindung OK' : 'Fehler: ' + d.error;
-      if (d.ok) setTimeout(() => { el.textContent = ''; }, 3000);
-    })
-    .catch(() => { el.textContent = 'Verbindungsfehler'; });
-}
-
-function setLed(val) {
-  document.getElementById('led_pct').textContent = val + '%';
-  fetch('/led?brightness=' + val).catch(() => {});
-}
-
-// Aktuelle Uhrzeit anzeigen (NTP-Status)
-function fetchTime() {
-  fetch('/time').then(r => r.json()).then(d => {
-    document.getElementById('time_display').textContent = d.time;
-  }).catch(() => {});
-}
-fetchTime();
-setInterval(fetchTime, 60000);
-
-// Heartbeat: hält den Aktivitäts-Timer zurück solange die Seite offen ist
-setInterval(() => fetch('/ping').catch(() => {}), %HEARTBEAT_MS%);
-
-// Stream-URL dynamisch setzen
-(function() {
-  var host = window.location.hostname;
-  var sUrl = 'http://' + host + ':81/stream';
-  var el = document.getElementById('stream_url');
-  el.href = sUrl; el.textContent = sUrl;
-})();
-
-// Live-Vorschau: JPEG-Polling (Port 81)
-(function() {
-  var preview = document.getElementById('preview');
-  function nextFrame() {
-    var img = new Image();
-    img.onload  = function() { preview.src = this.src; setTimeout(nextFrame, 100); };
-    img.onerror = function() { setTimeout(nextFrame, 1000); };
-    img.src = 'http://' + window.location.hostname + ':81/jpg?' + Date.now();
-  }
-  nextFrame();
-})();
-
-// Batteriespannung alle 30 Sekunden aktualisieren
-fetchBattery();
-setInterval(fetchBattery, 30000);
-
-// OTA-Firmware-Update
-function startOTA() {
-  var fileInput = document.getElementById('ota_file');
-  if (!fileInput.files.length) { alert('Bitte eine .bin-Datei auswählen.'); return; }
-  var formData = new FormData();
-  formData.append('update', fileInput.files[0]);
-  var bar    = document.getElementById('ota_bar');
-  var status = document.getElementById('ota_status');
-  document.getElementById('ota_progress').style.display = 'block';
-  status.textContent = 'Übertrage...';
-  var xhr = new XMLHttpRequest();
-  xhr.open('POST', '/update');
-  xhr.upload.onprogress = function(e) {
-    if (e.lengthComputable) {
-      var pct = Math.round(e.loaded / e.total * 100);
-      bar.value = pct;
-      status.textContent = pct + '% – ' + Math.round(e.loaded/1024) + ' / ' + Math.round(e.total/1024) + ' KB';
-    }
-  };
-  xhr.onload = function() {
-    try {
-      var d = JSON.parse(xhr.responseText);
-      if (d.ok) {
-        bar.value = 100;
-        var secs = 12;
-        function countdown() {
-          status.textContent = 'Erfolgreich! Seite lädt in ' + secs + 's neu...';
-          if (secs-- > 0) setTimeout(countdown, 1000); else window.location.reload();
-        }
-        countdown();
-      }
-      else { status.textContent = 'Fehler: ' + (d.error || 'unbekannt'); }
-    } catch(e) { status.textContent = 'Antwort-Fehler'; }
-  };
-  xhr.onerror = function() { status.textContent = 'Verbindungsfehler beim Upload'; };
-  xhr.send(formData);
-}
-
-// Diagnose-Log
-function clearLog() {
-  if (!confirm('Log wirklich löschen?')) return;
-  var el = document.getElementById('log_result');
-  fetch('/clearlog').then(function(r){ return r.json(); }).then(function(d){
-    el.textContent = d.ok ? 'Log gelöscht.' : 'Fehler';
-    document.getElementById('log_size').textContent = '0.0';
-    setTimeout(function(){ el.textContent = ''; }, 3000);
-  }).catch(function(){ el.textContent = 'Verbindungsfehler'; });
-}
-fetch('/logsize').then(function(r){ return r.json(); }).then(function(d){
-  document.getElementById('log_size').textContent = (d.size / 1024).toFixed(1);
-}).catch(function(){});
-</script>
-</body>
-</html>
+var $=function(i){return document.getElementById(i)},cur=0,pe=0,pt,w0=$('wifi_ssid').value;
+function j(u,o){return fetch(u,o).then(function(r){return r.json()})}
+function msg(t,bad){var m=$('msg');m.textContent=t;m.style.color=bad?'var(--bad)':'var(--t)';clearTimeout(msg.h);msg.h=setTimeout(function(){m.textContent=''},5000)}
+function res(id,t,bad){var e=$(id);e.textContent=t;e.style.color=bad?'var(--bad)':'var(--t)'}
+function tab(n){cur=n;for(var i=0;i<4;i++){$('p'+i).classList.toggle('on',i==n);$('t'+i).setAttribute('aria-selected',i==n)}$('bar').classList.toggle('h',n==0);scrollTo(0,0);pv()}
+function pv(){clearTimeout(pt);if(cur!=0||document.hidden)return;var i=new Image();i.onload=function(){$('preview').src=i.src;$('chip').textContent='Live';pe=0;pt=setTimeout(pv,150)};i.onerror=function(){if(++pe>1)$('chip').textContent='Keine Verbindung';pt=setTimeout(pv,1500)};i.src='http://'+location.hostname+':81/jpg?'+Date.now()}
+document.addEventListener('visibilitychange',pv);
+function irShow(){$('irt').textContent=$('ir').getAttribute('aria-checked')=='true'?'An':'Aus'}
+function irToggle(){var b=$('ir'),on=b.getAttribute('aria-checked')!='true';b.setAttribute('aria-checked',on);irShow();j('/led?brightness='+(on?100:0)).catch(function(){b.setAttribute('aria-checked',!on);irShow()})}
+function st(){j('/battery').then(function(d){var v=d.voltage;$('batt').textContent=v<1?'Kein Akku (USB)':v.toFixed(2).replace('.',',')+' V'+(d.percent>=0?' · '+d.percent+' %':'')+' · '+(d.charging?'lädt':d.usb?'voll':'entlädt')}).catch(function(){});j('/time').then(function(d){$('clock').textContent=d.time;$('sig').textContent=d.signal<0?'kein Heimnetz':d.signal+' % · '+(d.signal>=50?'gut':d.signal>=25?'mäßig':'schwach')}).catch(function(){})}
+var F=['wifi_ssid','wifi_pass','wait_for_client','sleep_interval','batt_min_v','mail_host','mail_port','mail_user','mail_pass','mail_to','sleep_start_h','sleep_end_h','imap_host','imap_port','imap_cmd'];
+function save(){var p=new URLSearchParams();for(var k=0;k<F.length;k++){var e=$(F[k]);if(!e.checkValidity()){var l=document.querySelector('label[for='+F[k]+']');tab(+e.closest('.p').id.slice(1));e.focus();msg('Bitte prüfen: '+(l?l.textContent:F[k])+(e.min!==''?' (erlaubt: '+e.min+' bis '+e.max+')':''),1);return}p.append(F[k],e.value)}
+p.append('mail_snapshot',$('mail_snapshot').checked?'1':'0');p.append('mail_log',$('mail_log').checked?'1':'0');
+j('/save',{method:'POST',body:p}).then(function(d){msg(d.ok?'Gespeichert.'+($('wifi_ssid').value!=w0?' WLAN gilt ab dem nächsten Start.':''):(d.error||'Speichern fehlgeschlagen'),!d.ok);if(d.ok)w0=$('wifi_ssid').value}).catch(function(){msg('Keine Verbindung zur Kamera',1)})}
+function modeShow(){var on=$('md').getAttribute('aria-checked')=='true';$('mdt').textContent=on?'Intervall':'Täglich';$('mh').textContent=on?'Die Kamera wacht alle '+$('sleep_interval').value+' Sekunden auf. Live-Bild und Einstellungen sind erreichbar.':'Die Kamera meldet sich einmal pro Morgen per Mail und schläft sonst.'}
+function modeToggle(){var b=$('md'),on=b.getAttribute('aria-checked')!='true';b.setAttribute('aria-checked',on);modeShow();res('dmr','Speichere …');j('/setmode?mode='+(on?1:0)).then(function(d){if(d.ok)res('dmr','Gespeichert. Gilt ab dem nächsten Aufwachen.');else throw 0}).catch(function(){b.setAttribute('aria-checked',!on);modeShow();res('dmr','Umschalten fehlgeschlagen',1)})}
+function resetFlag(){j('/resetmailflag').then(function(d){if(d.ok)$('bw').style.display='none';else res('bwr','Fehler',1)}).catch(function(){res('bwr','Keine Verbindung zur Kamera',1)})}
+function testMail(){res('tmr','Teste Verbindung …');var p=new URLSearchParams();['mail_host','mail_port','mail_user','mail_pass'].forEach(function(k){p.append(k,$(k).value)});j('/testmail',{method:'POST',body:p}).then(function(d){res('tmr',d.ok?'Verbindung steht.':'Fehlgeschlagen: '+d.error,!d.ok)}).catch(function(){res('tmr','Keine Verbindung zur Kamera',1)})}
+function clearLog(){if(!confirm('Protokoll wirklich löschen?'))return;j('/clearlog').then(function(d){res('lr',d.ok?'Protokoll gelöscht.':'Fehler',!d.ok);if(d.ok)$('ls').textContent='0,0'}).catch(function(){res('lr','Keine Verbindung zur Kamera',1)})}
+function ota(){var f=$('ota_file');if(!f.files.length){res('os','Bitte zuerst eine .bin-Datei wählen.',1);$('op').style.display='block';return}
+var fd=new FormData();fd.append('update',f.files[0]);$('op').style.display='block';res('os','Übertrage …');var x=new XMLHttpRequest();x.open('POST','/update');
+x.upload.onprogress=function(e){if(e.lengthComputable){var q=Math.round(e.loaded/e.total*100);$('ob').value=q;res('os',q+' % · '+Math.round(e.loaded/1024)+' von '+Math.round(e.total/1024)+' KB')}};
+x.onload=function(){try{var d=JSON.parse(x.responseText);if(d.ok){$('ob').value=100;var s=12;(function c(){res('os','Fertig. Die Kamera startet neu, Seite lädt in '+s+' s.');if(s--)setTimeout(c,1000);else location.reload()})()}else res('os','Fehler: '+(d.error||'unbekannt'),1)}catch(e){res('os','Antwort nicht lesbar',1)}};
+x.onerror=function(){res('os','Verbindung beim Upload verloren',1)};x.send(fd)}
+$('stream').href='http://'+location.hostname+':81/stream';
+irShow();modeShow();st();setInterval(st,15000);pv();
+setInterval(function(){fetch('/ping').catch(function(){})},%HEARTBEAT_MS%);
+fetch('/logsize').then(function(r){return r.json()}).then(function(d){$('ls').textContent=(d.size/1024).toFixed(1).replace('.',',')}).catch(function(){});
+</script></body></html>
 )rawliteral";
+
+// HTML-Sonderzeichen in Konfigurationswerten maskieren (Werte stehen in value="...")
+String hesc(const String &s) {
+  String o;
+  o.reserve(s.length() + 8);
+  for (size_t i = 0; i < s.length(); i++) {
+    char c = s[i];
+    switch (c) {
+      case '&':  o += "&amp;";  break;
+      case '<':  o += "&lt;";   break;
+      case '>':  o += "&gt;";   break;
+      case '"':  o += "&quot;"; break;
+      case '\'': o += "&#39;";  break;
+      case '%':  o += "&#37;";  break;   // verhindert Platzhalter-Kollision
+      default:   o += c;
+    }
+  }
+  return o;
+}
 
 // Platzhalter in HTML ersetzen
 String buildConfigPage() {
-  String page = String(CONFIG_PAGE);
-  page.replace("%WIFI_SSID%",   cfg.wifi_ssid);
-  page.replace("%WIFI_PASS%",   cfg.wifi_pass);
+  String page;
+  page.reserve(16384);
+  page = String(CONFIG_PAGE);
+  // Zahlen und feste Texte (keine Maskierung nötig)
   page.replace("%WAIT_CLIENT%", String(cfg.wait_for_client_s));
   page.replace("%SLEEP_IVL%",   String(cfg.sleep_interval_s));
   page.replace("%BATT_MIN%",         String(cfg.batt_min_v, 1));
   page.replace("%BATT_WARN_DISPLAY%", cfg.mail_sent_flag ? "block" : "none");
-  page.replace("%MAIL_HOST%",   cfg.mail_host);
   page.replace("%MAIL_PORT%",   String(cfg.mail_port));
-  page.replace("%MAIL_USER%",   cfg.mail_user);
-  page.replace("%MAIL_PASS%",   cfg.mail_pass);
-  page.replace("%MAIL_TO%",     cfg.mail_to);
-  page.replace("%LED_BRIGHT%",    String(cfg.led_brightness));
   page.replace("%SLEEP_START_H%", String(cfg.sleep_start_h));
   page.replace("%SLEEP_END_H%",   String(cfg.sleep_end_h));
   page.replace("%MAIL_SNAPSHOT%", cfg.mail_snapshot ? "checked" : "");
   page.replace("%MAIL_LOG%",      cfg.mail_log      ? "checked" : "");
-  page.replace("%IMAP_HOST%",     cfg.imap_host);
   page.replace("%IMAP_PORT%",     String(cfg.imap_port));
-  page.replace("%IMAP_CMD%",      cfg.imap_cmd);
-  page.replace("%MODE_LABEL%",    cfg.mode == 0 ? "T&auml;glich (1&times; pro Tag)"
-                                                : "Aktiv (alle " + String(cfg.sleep_interval_s) + "s)");
-  page.replace("%SETMODE_DISPLAY%", cfg.mode == 1 ? "block" : "none");
+  page.replace("%IR_ON%",         cfg.led_brightness > 0 ? "true" : "false");
+  page.replace("%MODE_SHORT%",    cfg.mode == 0 ? "Täglich" : "Intervall");
+  page.replace("%MODE_LABEL%",    cfg.mode == 0 ? "Täglich (1× pro Tag)"
+                                                : "Intervall (alle " + String(cfg.sleep_interval_s) + " s)");
+  page.replace("%MODE_ON%",       cfg.mode == 1 ? "true" : "false");
+  page.replace("%SETUP_HINT_DISPLAY%", cfg.wifi_ssid.length() == 0 ? "block" : "none");
   page.replace("%HEARTBEAT_MS%",  String(cfg.wait_for_client_s * 1000UL / 3));
   page.replace("%FW_VERSION%",    String(FIRMWARE_VERSION));
   page.replace("%LOG_MAX_KB%",    String(LOG_MAX_SIZE / 1024));
+  // Netz: Einrichtungs-WLAN oder Heimnetz
+  String net = apMode ? "Einrichtungs-WLAN " + String(AP_SSID) + " · " + WiFi.softAPIP().toString()
+                      : WiFi.SSID() + " · " + WiFi.localIP().toString();
+  page.replace("%NET_LABEL%",     hesc(net));
+  // Freitext aus der Konfiguration (maskiert)
+  page.replace("%WIFI_SSID%",   hesc(cfg.wifi_ssid));
+  page.replace("%WIFI_PASS%",   hesc(cfg.wifi_pass));
+  page.replace("%MAIL_HOST%",   hesc(cfg.mail_host));
+  page.replace("%MAIL_USER%",   hesc(cfg.mail_user));
+  page.replace("%MAIL_PASS%",   hesc(cfg.mail_pass));
+  page.replace("%MAIL_TO%",     hesc(cfg.mail_to));
+  page.replace("%IMAP_HOST%",   hesc(cfg.imap_host));
+  page.replace("%IMAP_CMD%",    hesc(cfg.imap_cmd));
   return page;
 }
 
@@ -407,6 +242,13 @@ void handleRoot() {
 
 void handleSave() {
   lastClientActivity = millis();
+
+  // Eingaben prüfen, bevor etwas übernommen wird
+  if (server.arg("sleep_start_h").toInt() >= server.arg("sleep_end_h").toInt()) {
+    server.send(200, "application/json",
+                "{\"ok\":false,\"error\":\"Nachtruhe: \u201eAktiv ab\u201c muss vor \u201eAktiv bis\u201c liegen.\"}");
+    return;
+  }
 
   cfg.wifi_ssid          = server.arg("wifi_ssid");
   cfg.wifi_pass          = server.arg("wifi_pass");
@@ -473,14 +315,17 @@ void handleTime() {
   char buf[32];
   getTimeString(buf, sizeof(buf));
   server.send(200, "application/json",
-              String("{\"time\":\"") + buf + "\"}");
+              String("{\"time\":\"") + buf + "\",\"signal\":" + String(wifiSignalPercent()) + "}");
 }
 
 void handleBattery() {
   lastClientActivity = millis();
   float v = measureBatteryVoltage();
   server.sendHeader("Access-Control-Allow-Origin", "*");
-  server.send(200, "application/json", "{\"voltage\":" + String(v, 3) + "}");
+  server.send(200, "application/json",
+              "{\"voltage\":" + String(v, 3) + ",\"percent\":" + String(pmuBatteryPercent()) +
+              ",\"charging\":" + (pmuIsCharging() ? "true" : "false") +
+              ",\"usb\":" + (pmuVbusPresent() ? "true" : "false") + "}");
 }
 
 // --- LED-Steuerung ---

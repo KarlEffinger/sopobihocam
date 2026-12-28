@@ -109,15 +109,20 @@ void  oledInit();
 void  oledMessage(const char *msg);
 void  oledService();
 void  oledOff();
+void  oledSleepNotice(uint32_t sleep_s);
 #else
 inline void oledInit() {}
 inline void oledMessage(const char*) {}
 inline void oledService() {}
 inline void oledOff() {}
+inline void oledSleepNotice(uint32_t) {}
 inline bool  pmuInit()              { return true; }
 inline void  pmuCameraPower(bool)   {}
 inline void  pmuIrSupply(bool)      {}
 inline float pmuBatteryVoltage()    { return 0.0f; }
+inline int   pmuBatteryPercent()    { return -1; }
+inline bool  pmuIsCharging()        { return false; }
+inline bool  pmuVbusPresent()       { return false; }
 #endif
 
 // --- Timing-Konstanten ---
@@ -145,7 +150,7 @@ void logLine(const char* format, ...);
 #define DEFAULT_SLEEP_END_H     22        // Letzte aktive Stunde (Uhr)
 #define DEFAULT_MAIL_SNAPSHOT  true       // Schnappschuss standardmäßig mitsenden
 #define DEFAULT_MAIL_LOG       false      // Protokoll standardmäßig nicht mitsenden
-#define DEFAULT_MODE            0         // 0 = täglich, 1 = aktiv
+#define DEFAULT_MODE            0         // 0 = täglich, 1 = Intervall
 #define DEFAULT_IMAP_HOST       "imap.strato.de"
 #define DEFAULT_IMAP_PORT       993
 #define DEFAULT_IMAP_CMD        "sopobihocam:aktiv"
@@ -154,6 +159,7 @@ void logLine(const char* format, ...);
 #define AP_SSID          "sopobihocam"
 #define AP_IP            IPAddress(192, 168, 4, 1)
 #define AP_GATEWAY       IPAddress(192, 168, 4, 1)
+#define AP_WAKE_MS       (10UL * 60UL * 1000UL)  // AP-Modus: 10 min wach, bevor Deep Sleep
 #define AP_SUBNET        IPAddress(255, 255, 255, 0)
 #define MDNS_HOSTNAME    "sopobihocam"
 
@@ -178,7 +184,7 @@ struct Config {
   uint8_t  sleep_end_h;         // Letzte aktive Stunde (0–23), z.B. 22
   bool     mail_snapshot;       // JPEG-Schnappschuss an Health-Mail anhängen
   bool     mail_log;            // Protokoll (log.txt) an Health-Mail anhängen
-  uint8_t  mode;                // 0 = täglich (1× pro Tag), 1 = aktiv (normales Polling)
+  uint8_t  mode;                // 0 = täglich (1× pro Tag), 1 = Intervall (normales Polling)
   String   imap_host;           // IMAP-Server für Befehlsempfang
   uint16_t imap_port;           // IMAP-Port (993 = SSL)
   String   imap_cmd;            // Betreff-String zum Umschalten auf Modus 1
@@ -207,6 +213,8 @@ extern uint32_t rtc_ntp_accum_s;     // time_manager.ino, auch in sleep_manager.
 extern WebServer server;
 extern unsigned long lastClientActivity;
 extern bool apMode;
+extern bool serviceSession;
+int wifiSignalPercent();   // wifi_manager.ino: 1–100 %, -1 = kein Heimnetz
 extern uint8_t ledCurrentPct;
 
 #endif // CONFIG_H
