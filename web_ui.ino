@@ -488,14 +488,18 @@ void setLedWarmWhite(uint8_t pct) {
   ledCurrentPct = pct;
   irLedSetDuty((uint8_t)(pct * 255UL / 100));
   if (pct > 0) {
-    rgbLedWrite(LED_RGB_PIN, 20, 0, 0);  // schwaches Rot = Kamera aktiv
+    statusLedWrite(20, 0, 0);  // schwaches Rot = Kamera aktiv
   } else {
-    rgbLedWrite(LED_RGB_PIN, 0, 0, 0);
+    statusLedWrite(0, 0, 0);
   }
 }
 
 void fadeLed(uint8_t fromPct, uint8_t toPct) {
   if (fromPct == toPct) return;
+#ifdef IR_LED_ONOFF
+  setLedWarmWhite(toPct);   // nur An/Aus: kein Überblenden
+  return;
+#endif
   int step = (toPct > fromPct) ? 1 : -1;
   int p = (int)fromPct;
   while (p != (int)toPct) {

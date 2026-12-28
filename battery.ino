@@ -5,6 +5,14 @@
 // ============================================================
 
 // Battery voltage measurement (median of multiple calibrated samples)
+#ifdef BOARD_LILYGO_TCAM_S3
+// LILYGO: Spannung kommt vom AXP2101 (0 V = kein Akku → USB-Betrieb)
+float measureBatteryVoltage() {
+  float v = pmuBatteryVoltage();
+  logLine("[BATT] AXP2101: %.3fV\n", v);
+  return v;
+}
+#else
 float measureBatteryVoltage() {
   analogSetAttenuation(ADC_11db);  // 0–3.3V range
   analogReadResolution(12);        // 12-bit (0–4095)
@@ -28,3 +36,4 @@ float measureBatteryVoltage() {
           medianMv, pinVoltage, battVoltage);
   return battVoltage;
 }
+#endif

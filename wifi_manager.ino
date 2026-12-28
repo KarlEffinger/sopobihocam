@@ -39,6 +39,7 @@ bool connectSTA(unsigned long timeout_ms) {
 // Access Point starten
 void startAP() {
   logLine("[WIFI] Starte Access Point...\n");
+  oledMessage("Kein WiFi -> AP");
   WiFi.mode(WIFI_AP);
   WiFi.softAPConfig(AP_IP, AP_GATEWAY, AP_SUBNET);
   WiFi.softAP(AP_SSID);

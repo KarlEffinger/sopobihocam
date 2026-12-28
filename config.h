@@ -6,8 +6,49 @@
 // Board: Freenove ESP32-S3-WROOM CAM mit OV2640 NoIR
 // ============================================================
 
+#include <Arduino.h>
+#include <WebServer.h>
 #include <esp_camera.h>
 
+// --- Board-Auswahl: genau eins aktiv ---
+#define BOARD_LILYGO_TCAM_S3      // LILYGO T-Camera S3 V1.6 (AXP2101-PMU)
+// #define BOARD_FREENOVE_S3_CAM  // Freenove ESP32-S3-WROOM CAM (alt)
+
+#ifdef BOARD_LILYGO_TCAM_S3
+// --- Kamera-Pins (LILYGO T-Camera S3, utilities.h) ---
+#define CAM_PIN_PWDN    -1
+#define CAM_PIN_RESET   39
+#define CAM_PIN_XCLK    38
+#define CAM_PIN_SIOD     5
+#define CAM_PIN_SIOC     4
+
+#define CAM_PIN_D0      14   // Y2
+#define CAM_PIN_D1      47   // Y3
+#define CAM_PIN_D2      48   // Y4
+#define CAM_PIN_D3      21   // Y5
+#define CAM_PIN_D4      13   // Y6
+#define CAM_PIN_D5      11   // Y7
+#define CAM_PIN_D6      10   // Y8
+#define CAM_PIN_D7       9   // Y9
+
+#define CAM_PIN_VSYNC    8
+#define CAM_PIN_HREF    18
+#define CAM_PIN_PCLK    12
+
+// --- PMU (AXP2101) / OLED teilen sich diesen I2C-Bus ---
+#define PMU_I2C_SDA      7
+#define PMU_I2C_SCL      6
+#define PMU_IRQ_PIN      2
+
+// --- Akku wird vom AXP2101 gemessen (kein ADC-Spannungsteiler) ---
+#define BATT_NO_BATTERY_V  1.0f     // Unter diesem Wert: kein Akku → USB-Betrieb
+
+// --- Keine RGB-/Status-LED am Board (GPIO48 = Kamera D2) ---
+// --- IR-LED: nur AN/AUS, ohne Transistor, direkt an 3,3 V (DCDC3) + Vorwiderstand ---
+//     Schalten über pmuIrSupply(); kein GPIO, kein PWM (GPIO16 bleibt frei).
+#define IR_LED_ONOFF
+
+#else  // BOARD_FREENOVE_S3_CAM
 // --- Kamera-Pins (Freenove ESP32-S3-WROOM) ---
 #define CAM_PIN_PWDN    -1
 #define CAM_PIN_RESET   -1
@@ -30,19 +71,54 @@
 
 // --- Batterie-ADC ---
 #define BATT_ADC_PIN        3       // GPIO3, ADC1_CH2 (funktioniert bei WiFi)
-#define BATT_DIVIDER_RATIO  2.0143f // actual measured divider ratio: Vbatt(4.083V) / Vpin(2.027V)
-#define BATT_ADC_OFFSET_MV  27      // fixed ADC offset after calibration: Vpin_multimeter(2027mV) - Vpin_ADC(2000mV)
-#define BATT_ADC_SAMPLES   16       // Anzahl ADC-Messungen für Mittelwert
+#define BATT_DIVIDER_RATIO  2.0143f // gemessenes Teilerverhältnis
+#define BATT_ADC_OFFSET_MV  27      // fester ADC-Offset nach Kalibrierung
+#define BATT_ADC_SAMPLES   16
 #define BATT_NO_BATTERY_V  1.0f     // Unter diesem Wert: kein Akku → USB-Betrieb
 
 // --- Onboard-LEDs ---
 #define LED_BLUE_PIN      2
 #define LED_RGB_PIN      48   // WS2812 RGB-LED
+#define HAS_RGB_LED
 
-// --- IR-LED (BC547 NPN-Transistor, leuchtet wenn Kamera aktiv) ---
+// --- IR-LED (BC547 NPN-Transistor) ---
 #define IR_LED_PIN            14
+#endif
+
 #define IR_LED_PWM_FREQ     1000
 #define IR_LED_PWM_BITS        8
+
+// --- Status-LED: auf dem LILYGO nicht vorhanden → No-Op ---
+#ifdef HAS_RGB_LED
+  #define statusLedWrite(r, g, b)  rgbLedWrite(LED_RGB_PIN, (r), (g), (b))
+#else
+  #define statusLedWrite(r, g, b)  ((void)0)
+#endif
+
+// --- PMU-Funktionen (pmu_manager.cpp, nur LILYGO; sonst No-Op-Stubs) ---
+#ifdef BOARD_LILYGO_TCAM_S3
+bool  pmuInit();
+void  pmuCameraPower(bool on);
+void  pmuIrSupply(bool on);
+float pmuBatteryVoltage();
+int   pmuBatteryPercent();
+bool  pmuIsCharging();
+bool  pmuVbusPresent();
+// --- OLED + BOOT-Taste (oled_status.cpp) ---
+void  oledInit();
+void  oledMessage(const char *msg);
+void  oledService();
+void  oledOff();
+#else
+inline void oledInit() {}
+inline void oledMessage(const char*) {}
+inline void oledService() {}
+inline void oledOff() {}
+inline bool  pmuInit()              { return true; }
+inline void  pmuCameraPower(bool)   {}
+inline void  pmuIrSupply(bool)      {}
+inline float pmuBatteryVoltage()    { return 0.0f; }
+#endif
 
 // --- Timing-Konstanten ---
 #define WIFI_STA_TIMEOUT_MS   60000

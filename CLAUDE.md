@@ -223,3 +223,20 @@ Two entry points: `enterDeepSleep()` (short, `cfg.sleep_interval_s`) and `enterN
 - Ensure Arduino IDE compatibility.
 - Generate structured, commented code (German comments are acceptable).
 - Before uploading: always ask user to close Serial Monitor and confirm board is connected on COM8.
+
+## Board-Migration: LILYGO T-Camera S3 V1.6 (Branch `lilygo-t-camera-s3`, Stand 2026-12-25)
+
+Board-Auswahl per `#define BOARD_LILYGO_TCAM_S3` / `BOARD_FREENOVE_S3_CAM` in `config.h`. **Nur kompiliert, noch nicht geflasht/getestet.**
+
+- Pins: siehe `config.h` (Kamera aus LILYGO `utilities.h`; SIOD=5/SIOC=4, XCLK=38, RESET=39). PMU/OLED-I2C: SDA=7, SCL=6.
+- `pmu_manager.cpp` (einzige Datei mit XPowersLib 0.3.3): `pmuInit()` (TS-Messung aus, Laden 4.2V/500mA, PIR/Mikro aus, OLED per 0xAE aus), `pmuCameraPower()` (ALDO1 1.8V / ALDO2 2.8V / ALDO4 3.0V), `pmuIrSupply()` (DCDC3 3.3V), `pmuBatteryVoltage()`. **DCDC1 nie abschalten** (ESP32).
+- Akkuspannung kommt vom AXP2101 (0 V = kein Akku → USB-Betrieb), Spannungsteiler/ADC-Code nur noch für Freenove.
+- IR-LED (Stand 2026-12-28): **nur An/Aus, ohne Transistor/PWM**, `IR_LED_ONOFF` in `config.h`. LED + Vorwiderstand direkt zwischen 3V3 (DCDC3, per `pmuIrSupply()` geschaltet) und GND am 5-Pin-Stecker; GPIO16 frei. Web-UI-Slider >0 = an. (alt: GPIO14 = jetzt Kamera D0.) Keine RGB-/Status-LED mehr (GPIO48 = Kamera D2) → `statusLedWrite()` ist No-Op.
+- Leere WiFi-SSID in Modus 0 → AP/Web-UI-Pfad (sonst nie konfigurierbar).
+- Kamera-Rails werden in `initCamera()` ein- und in `shutdownAndSleep()` ausgeschaltet.
+- FQBN (compile): `esp32:esp32:esp32s3:PSRAM=opi,FlashMode=qio,FlashSize=16M,PartitionScheme=default_8MB,CDCOnBoot=cdc`. Download-Modus: BOOT halten, RST drücken, RST loslassen.
+- Installiert: ESP32-Core 3.3.12, ReadyMail 0.4.2 (nicht mehr 0.3.8 – IMAP/SMTP-API prüfen), XPowersLib 0.3.3.
+- Ungetestet: Sleep-Strom (Ziel <1 mA), Laden, Bildausrichtung (vflip/hmirror), XCLK 20 MHz, IR-LED-Schaltung (3.3V/DCDC3).
+- **OLED + BOOT-Taste** (`oled_status.cpp`, U8g2 2.36.19, SSD1306 128x64 @0x3C, teilt Wire mit PMU): zeigt Modus, IP/AP, Uhrzeit, Akku (V, %, Laden) und letzte Statusmeldung (`oledMessage()`). Nach Kaltstart 60 s an, nach Timer-Wake aus (Energie). Kurzer BOOT-Druck (nur in `loop()`, also Modus 1): Display 60 s an + Wach-Timer zurück. Langer Druck (≥3 s): Modus 1 → 0 (NVS) + Deep Sleep. BOOT nie beim Reset halten (Download-Modus). Kein Tasten-Wake aus dem Deep Sleep. Ungetestet: U8g2 ruft intern `Wire.begin()` erneut auf (Pins 7/6 prüfen).
+- **PIR** (GPIO17, Versorgung ALDO3) bewusst deaktiviert: nicht so verbaubar, dass er etwas sieht.
+- **Stromversorgung (entschieden 2026-12-28):** Panel → Mini560 (5 V, vorher Eingangsspannung prüfen: Mini560 max. ca. 20 V, Panel-Leerlaufspannung messen) → USB-C (VBUS, z. B. aufgeschnittenes USB-A-auf-C-Kabel); LiPo am JST-Akkuanschluss, Laden durch AXP2101 (4.2 V/500 mA). Solar Power Manager und SD05CRMA entfallen. Akku nie gleichzeitig an anderem Lader, JST-Polarität vorher messen.

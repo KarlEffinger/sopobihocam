@@ -37,17 +37,20 @@ float batt_v_at_boot = 0.0f;  // Batteriespannung beim Boot (für Nacht-Health-M
 
 void setup() {
   Serial.begin(115200);
+  Serial.setTxTimeoutMs(0);   // Native USB-CDC: nie blockieren, wenn kein Host angeschlossen (Akkubetrieb)
   delay(100);
   loggerInit();       // Filesystem-Logger so früh wie möglich starten
   applyTimezone();    // TZ-Variable setzen (geht im Deep Sleep verloren) → Log-Zeitstempel in Lokalzeit
 
   // --- RGB-LED: schwaches Blau = Boot läuft ---
-  rgbLedWrite(LED_RGB_PIN, 0, 0, 20);
+  statusLedWrite(0, 0, 20);
 
   // --- IR-LED GPIO vorab sicher auf LOW (LEDC-Init erfolgt erst nach initCamera(),
   //     damit kein Konflikt mit LEDC_CHANNEL_0/TIMER_0 der Kamera entsteht) ---
+#ifndef IR_LED_ONOFF
   pinMode(IR_LED_PIN, OUTPUT);
   digitalWrite(IR_LED_PIN, LOW);
+#endif
 
   Serial.println("\n=============================");
   Serial.println("  Sopobihocam – Boot");
@@ -75,6 +78,11 @@ void setup() {
 
   // --- NVS laden ---
   loadConfig();
+  oledMessage("Boot...");
+
+  // --- PMU (AXP2101) initialisieren: vor Akkumessung und Kamera ---
+  pmuInit();
+  oledInit();          // OLED + BOOT-Taste (nach Kaltstart 60 s Status)
 
   // --- Batteriespannung messen ---
   float batt_v = measureBatteryVoltage();
@@ -118,7 +126,14 @@ void setup() {
   //           IMAP prüfen, dann bis zum nächsten Morgen schlafen.
   //           Kein Web-UI, kein Stream-Server, IR-LED bleibt aus.
   // ================================================================
-  if (cfg.mode == 0) {
+  // Ohne WiFi-SSID (Erstinbetriebnahme, leerer NVS) gibt es in Modus 0 keinen Weg zur
+  // Konfiguration → in den aktiven Modus mit AP/Web-UI laufen, ohne den Modus zu ändern.
+  bool dailyMode = (cfg.mode == 0);
+  if (dailyMode && cfg.wifi_ssid.length() == 0) {
+    logLine("[BOOT] Keine WiFi-SSID – überspringe Modus 0, starte AP/Web-UI zur Konfiguration\n");
+    dailyMode = false;
+  }
+  if (dailyMode) {
     logLine("[BOOT] Modus 0 (täglich) – Kamera init\n");
 
     // Kamera initialisieren (für optionalen Snapshot in Health-Mail)
@@ -206,18 +221,20 @@ void setup() {
   lastClientActivity = millis();
 
   // --- RGB-LED: schwaches Grün = Kamera + WiFi OK ---
-  rgbLedWrite(LED_RGB_PIN, 0, 20, 0);
+  statusLedWrite(0, 20, 0);
   delay(1000);
 
   // --- IR-LED einblenden, RGB wechselt zu schwachem Rot (Kamera aktiv) ---
   fadeLedOn();
 
+  oledMessage(apMode ? "Bereit (AP)" : "Bereit");
   logLine("[BOOT] Bereit – warte %us auf Client, Schlafintervall: %us\n",
           cfg.wait_for_client_s, cfg.sleep_interval_s);
 }
 
 void loop() {
   server.handleClient();
+  oledService();       // BOOT-Taste, OLED-Anzeige/Auto-Aus
 
   // RGB-Blinken im AP-Modus: hell rot blinken (500ms Takt)
   if (rgbBlinking) {
@@ -226,7 +243,7 @@ void loop() {
     if (millis() - lastBlink >= 500) {
       lastBlink = millis();
       blinkState = !blinkState;
-      rgbLedWrite(LED_RGB_PIN, blinkState ? 200 : 0, 0, 0);
+      statusLedWrite(blinkState ? 200 : 0, 0, 0);
     }
   }
 

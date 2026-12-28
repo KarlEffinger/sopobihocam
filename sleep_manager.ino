@@ -15,6 +15,7 @@ int cmpUint32(const void *a, const void *b) {
 // Aktualisiert rtc_ntp_accum_s (Sleep-Dauer + bisherige Wake-Zeit).
 static void shutdownAndSleep(uint32_t sleep_s) {
   rgbBlinking = false;
+  oledOff();
   fadeLedOff();
   WiFi.disconnect(true);
   WiFi.mode(WIFI_OFF);
@@ -22,10 +23,20 @@ static void shutdownAndSleep(uint32_t sleep_s) {
   // XCLK stoppen, um HF-Störungen im Schlaf zu vermeiden
   ledcDetach(LEDC_CHANNEL_0);
   pinMode(CAM_PIN_XCLK, INPUT);
+#ifdef BOARD_LILYGO_TCAM_S3
+  // Kamera-Steuerpins hochohmig, dann Kamera-Rails und IR-Versorgung per AXP2101 aus
+  pinMode(CAM_PIN_RESET, INPUT);
+  pinMode(CAM_PIN_SIOD, INPUT);
+  pinMode(CAM_PIN_SIOC, INPUT);
+  pmuCameraPower(false);
+  pmuIrSupply(false);
+#endif
   // IR-LED LEDC freigeben, Pin definiert LOW setzen
+#ifndef IR_LED_ONOFF
   ledcDetach(IR_LED_PIN);
   pinMode(IR_LED_PIN, OUTPUT);
   digitalWrite(IR_LED_PIN, LOW);
+#endif
 
   // NTP-Zeitakkumulator: Sleep-Dauer + aktuelle Wake-Laufzeit erfassen
   rtc_ntp_accum_s += sleep_s + (uint32_t)(millis() / 1000);

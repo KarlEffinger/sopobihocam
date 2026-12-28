@@ -42,6 +42,9 @@ bool initCamera() {
     logLine("[CAM] Kein PSRAM, VGA JPEG, XCLK 20 MHz\n");
   }
 
+  // Kamera-Rails (AXP2101) einschalten, bevor die Kamera angesprochen wird
+  pmuCameraPower(true);
+
   // Init mit Retries
   esp_err_t err;
   for (int attempt = 1; attempt <= CAMERA_MAX_RETRIES; attempt++) {
@@ -87,5 +90,7 @@ bool initCamera() {
   }
 
   logLine("[CAM] Init endgültig fehlgeschlagen\n");
+  oledMessage("FEHLER: Kamera");
+  pmuCameraPower(false);
   return false;
 }
