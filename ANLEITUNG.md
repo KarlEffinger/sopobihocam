@@ -1,100 +1,101 @@
 # Sopobihocam – Anleitung
 
+Für das LILYGO T-Camera S3 V1.6. Hardware und Verdrahtung stehen in der [README.md](README.md).
+
 ## 1. Erstinbetriebnahme
 
 ### Firmware hochladen (USB)
 
-1. Arduino IDE 2.3.5 öffnen
-2. Board an USB anschließen (COM8)
-3. Serial Monitor **schließen**
-4. Kompilieren und hochladen mit:
+1. Arduino IDE 2.3.5 mit ESP32 Board-Paket 3.3.12 sowie den Bibliotheken ReadyMail, XPowersLib und U8g2 einrichten
+2. Board per USB-C anschließen
+3. Falls die Kamera schläft: **GPIO16 kurz auf GND legen** – erst dann erscheint der COM-Port
+4. Serial Monitor **schließen**
+5. Kompilieren und hochladen (Port ggf. anpassen). Der Befehl kompiliert zuerst; währenddessen die Weboberfläche geöffnet lassen, damit die Kamera nicht wieder einschläft und der COM-Port verschwindet:
 
 ```
-"C:\Program Files\Arduino IDE\resources\app\lib\backend\resources\arduino-cli.exe" compile --fqbn "esp32:esp32:esp32s3:PSRAM=opi,FlashMode=qio,FlashSize=8M,PartitionScheme=default_8MB" --libraries "C:\Users\<username>\Nextcloud\Documents\Elektronikprojekte\Arduino\libraries" --upload --port COM8 "C:\Users\<username>\Nextcloud\Documents\Elektronikprojekte\Arduino\Sopobihocam"
+"C:\Program Files\Arduino IDE\resources\app\lib\backend\resources\arduino-cli.exe" compile --fqbn "esp32:esp32:esp32s3:PSRAM=opi,FlashMode=qio,FlashSize=16M,PartitionScheme=default_8MB,CDCOnBoot=cdc" --libraries "C:\Users\<username>\Nextcloud\Documents\Elektronikprojekte\Arduino\libraries" --upload --port COM12 "C:\Users\<username>\Nextcloud\Documents\Elektronikprojekte\Arduino\Sopobihocam"
 ```
 
-> **Hinweis Pfade:** Auf dem zweiten Rechner `<username>` durch den eigenen Windows-Benutzernamen ersetzen.
+> **Hinweis Pfade:** `<username>` durch den eigenen Windows-Benutzernamen ersetzen.
 
-> **Hinweis:** Falls die Kamera im Deep Sleep ist, ist COM8 nicht verfügbar.  
-> Bootloader-Modus: **BOOT** gedrückt halten → **RESET** kurz drücken → **BOOT** loslassen → Upload starten.
+> **Falls der Upload nicht startet:** Download-Modus aktivieren: **BOOT** gedrückt halten → **RST** kurz drücken → **BOOT** loslassen → Upload starten. Dafür muss das Board zugänglich sein, also gegebenenfalls ausgebaut werden.
 
 ---
 
-## 2. WLAN konfigurieren (Erstkonfiguration)
+## 2. WLAN einrichten
 
-Beim ersten Start (oder wenn kein WLAN hinterlegt ist) öffnet die Kamera einen eigenen Hotspot:
+Ohne hinterlegtes WLAN öffnet die Kamera einen eigenen Hotspot:
 
-1. Mit dem Hotspot **„Sopobihocam"** verbinden
-2. Browser öffnen: `http://192.168.4.1`
-3. Im Tab **System** → SSID und Passwort des Heimnetzwerks eintragen
-4. **Speichern** → Kamera startet neu und verbindet sich mit dem WLAN
+1. Kamera einschalten
+2. Mit dem WLAN **`sopobihocam`** verbinden (ohne Passwort)
+3. Im Browser `http://192.168.4.1` öffnen
+4. Reiter **System** → Netzwerkname (SSID) und Passwort eintragen → **Speichern**
+5. Die neuen Daten gelten **ab dem nächsten Start**: Kamera aus- und wieder einschalten. Alternativ die Seite schließen, warten, bis sie eingeschlafen ist, und GPIO16 kurz auf GND legen.
 
-> Die RGB-LED blinkt hell rot im AP-Modus. Nach erfolgreicher WLAN-Verbindung leuchtet sie kurz grün.
+Das OLED zeigt während der Einrichtung `AP 192.168.4.1`.
+
+> Die Seite **innerhalb von 2 Minuten** nach dem Einschalten öffnen, sonst schläft die Kamera ein und der Hotspot verschwindet. Dann GPIO16 kurz auf GND legen.
 
 ---
 
-## 3. Konfigurationsseite aufrufen
-
-Nach erfolgreicher WLAN-Verbindung ist die Kamera unter folgenden Adressen erreichbar:
+## 3. Weboberfläche aufrufen
 
 - `http://sopobihocam.fritz.box` (FritzBox-Heimnetz)
 - `http://sopobihocam.local` (mDNS)
 
-Die Konfigurationsseite ist nur erreichbar, solange die Kamera wach ist (d.h. kurz nach einem Aufwachen, während ein Client verbunden ist, oder beim ersten Öffnen der Seite – der eingebaute Heartbeat hält die Kamera dann wach).
+Die Seite ist nur erreichbar, solange die Kamera wach ist:
+
+| Situation | So kommst du auf die Seite |
+|---|---|
+| Sofort, in jedem Modus | **GPIO16 kurz auf GND legen** (Wartungsmodus) |
+| Modus Intervall | Seite während einer Wachphase laden |
+| Modus Täglich | Nur über den Wartungsmodus |
+
+Solange die Seite offen ist, meldet sie sich regelmäßig bei der Kamera und hält sie wach.
 
 ---
 
-## 4. Konfigurationsoptionen
+## 4. Die Weboberfläche
 
-Die Konfigurationsseite ist in vier Tabs unterteilt. Die Tab-Leiste bleibt beim Scrollen oben sichtbar.
+Vier Reiter. Auf **Zeitplan**, **Mail** und **System** gibt es unten die Leiste **Speichern**. Schalter (IR-Licht, Nachtsicht, Intervall-Modus) wirken ohne „Speichern“.
 
-### Tab: Kamera
+### Live
 | Element | Beschreibung |
 |---|---|
-| Live-Vorschau | JPEG-Vorschaubild der Kamera (Polling alle 100 ms) |
-| IR-LED Helligkeit | 0 = aus, 1–100 = Helligkeit in % (sofortige Wirkung, wird gespeichert) |
-| Stream-URL | Link zum MJPEG-Stream auf Port 81 |
+| Live-Bild | Vorschau, läuft nur, solange dieser Reiter sichtbar ist |
+| Infrarot-Licht | Ein/Aus; leuchtet im Wartungsmodus und im Modus Intervall, solange die Kamera wach ist. Das morgendliche Foto im Modus Täglich entsteht ohne IR-Licht |
+| Nachtsicht | Belichtet länger: im Dunkeln heller, aber geringere Bildrate und unschärfer bei Bewegung |
+| Zustand | Akku, Uhrzeit, Netz, WLAN-Signal, Modus |
+| Stream in neuem Tab öffnen | Flüssiges Video |
 
-### Tab: Zeitplan
+### Zeitplan
 | Feld | Beschreibung | Standard |
 |---|---|---|
-| Wartezeit auf ersten Client | Sekunden, die die Kamera nach dem Aufwachen auf einen Browser wartet (5–120 s) | 15 s |
-| Schlafintervall | Zeit zwischen zwei Aufwachversuchen (10–3600 s) | 60 s |
-| Aktiv ab (Uhr) | Erste Stunde, ab der die Kamera normal aufwacht (0–23) | 8 |
-| Aktiv bis (Uhr) | Letzte Stunde, nach der die Kamera bis zum Morgen durchschläft (0–23) | 22 |
-| Mindestspannung | Spannung, unterhalb derer eine Warnung per E-Mail gesendet wird (V) | 3,3 V |
+| Intervall-Modus | Schaltet zwischen Täglich und Intervall; gilt ab dem nächsten Aufwachen | aus |
+| Warten auf Besucher | So lange bleibt die Kamera nach dem Aufwachen wach (5–120 s) | 15 s |
+| Schlafdauer zwischen zwei Checks | 10–3600 s | 60 s |
+| Aktiv ab / Aktiv bis | Aktive Stunden (0–23); „ab“ muss vor „bis“ liegen, sonst wird nicht gespeichert | 8 / 22 |
+| Warnung unter (Volt) | Schwelle für die Akkuwarnung | 3,3 V |
+| Warnung zurücksetzen | Erscheint nur, wenn die Warnung schon gesendet wurde | |
 
-> **Hinweis:** `Aktiv ab` muss kleiner als `Aktiv bis` sein, sonst werden die Standardwerte 8 und 22 verwendet.
+### Mail
+| Feld | Beschreibung | Standard |
+|---|---|---|
+| Server, Port (SMTP) | Mailserver für den Versand | Port 465 |
+| Benutzer, Passwort | Konto der Kamera; dieses Postfach wird auch auf Befehlsmails geprüft | |
+| Empfänger | Ziel für Warnungen und Status-Mails | |
+| Schnappschuss mitsenden | Foto an die Status-Mail anhängen | an |
+| Protokoll mitsenden | Diagnoseprotokoll anhängen | aus |
+| Verbindung testen | Prüft die SMTP-Anmeldung, ohne eine Mail zu senden | |
+| Server, Port (IMAP) | Server für Befehlsmails | `imap.strato.de`, 993 |
+| Betreff zum Umschalten auf Intervall | Betreff der Befehlsmail | `sopobihocam:aktiv` |
 
-Die angezeigte Uhrzeit zeigt die aktuell per NTP geschätzte Lokalzeit (inkl. Sommerzeit).
-
-- **Modus-Anzeige**: Zeigt den aktuellen Betriebsmodus (Täglich / Aktiv).
-- **„Zurück auf täglich"**: Schaltfläche erscheint nur im aktiven Modus. Setzt den Modus auf „täglich" zurück (Kamera wacht dann nur noch einmal pro Morgen auf).
-- **„Batteriewarnung zurücksetzen"**: Schaltfläche erscheint nur, wenn die Warnung bereits gesendet wurde. Erlaubt erneuten Versand nach dem Aufladen.
-
-### Tab: Mail
-| Feld | Beschreibung |
-|---|---|
-| SMTP-Host | Adresse des Mailservers (z.B. `smtp.strato.de`) |
-| Port | SMTP-Port (z.B. 465 für SSL) |
-| Benutzer | E-Mail-Adresse des Absenders (= Kamerakonto, das auch auf IMAP-Befehle geprüft wird) |
-| Passwort | App-Passwort oder SMTP-Passwort |
-| Empfänger | Zieladresse für Warnungen und Status-E-Mails |
-| Schnappschuss mitsenden | JPEG-Bild als Anhang der täglichen Morgen-Mail beifügen (Standard: an) |
-| Protokoll mitsenden | Diagnoseprotokoll (`log.txt`) als Anhang der Morgen-Mail beifügen (Standard: aus) |
-| IMAP-Host | Adresse des IMAP-Servers zum Empfang von Befehlsmails (Standard: `imap.strato.de`) |
-| IMAP-Port | IMAP-Port (Standard: 993, SSL) |
-| Betreff-Befehlsstring | Text im Betreff der Befehlsmail, der den Moduswechsel auslöst (Standard: `sopobihocam:aktiv`) |
-
-- **„Verbindung testen"**: Testet SMTP-Verbindung ohne eine Mail zu senden
-
-### Tab: System
+### System
 | Element | Beschreibung |
 |---|---|
-| Firmware-Version | Zeigt Kompilierungsdatum und -uhrzeit der installierten Firmware |
-| SSID / Passwort | WLAN-Zugangsdaten |
-| Log-Datei | Aktuelle Größe, Download und Löschen (mit Bestätigungsdialog) |
-| Firmware-Update (OTA) | `.bin`-Datei auswählen und per Browser hochladen |
+| WLAN | Netzwerkname und Passwort; gelten ab dem nächsten Start |
+| Diagnose | Größe des Protokolls, Herunterladen, Löschen |
+| Firmware | Installierte Version, Update per `.bin`-Datei |
 
 ---
 
@@ -122,143 +123,168 @@ Die App:
 
 ## 6. Betriebsmodi
 
-Die Kamera kennt zwei Betriebsmodi, die im NVS gespeichert werden:
+### Täglich (Werkszustand)
 
-### Modus „Täglich" (Standard, Werkszustand)
+Die Kamera wacht **einmal pro Morgen** auf, sendet die Status-Mail, prüft das Postfach auf eine Befehlsmail und schläft bis zum nächsten Morgen. Stream und Weboberfläche gibt es hier nur im Wartungsmodus.  
+Geeignet, solange noch kein Vogel eingezogen ist.
 
-Die Kamera wacht **einmal pro Morgen** auf, sendet die Morgen-Mail, prüft das Postfach auf eine Befehlsmail und schläft dann bis zum nächsten Morgen. Kein Stream, kein Web-UI.  
-Geeignet für: Kamera ist installiert, aber noch kein Vogel eingezogen.
+### Intervall
 
-### Modus „Aktiv"
+Die Kamera wacht in kurzen Abständen auf und wartet auf Besucher. Verbindet sich niemand, schläft sie wieder ein. Nachts schläft sie durch.  
+Geeignet, wenn ein Vogel baut oder brütet und du live zuschauen willst.
 
-Die Kamera wacht alle `sleep_interval_s` Sekunden auf und wartet auf Browser-Verbindungen. Stream und Web-UI sind verfügbar.  
-Geeignet für: Ein Vogel baut oder brütet – du willst live zuschauen.
+### Umschalten
 
-### Umschalten täglich → aktiv (per Mail)
-
-Die tägliche Morgen-Mail enthält einen klickbaren Link **„→ Auf regelmäßiges Aufwachen umschalten"**. Anklicken öffnet das E-Mail-Programm mit vorausgefülltem Empfänger und Betreff. Mail absenden – beim nächsten Morgen-Aufwachen erkennt die Kamera den Befehl und wechselt dauerhaft auf „Aktiv".
-
-Alternativ: Eine Mail mit dem Betreff `sopobihocam:aktiv` (oder dem konfigurierten Befehlsstring) an das Kamerakonto senden.
-
-### Umschalten aktiv → täglich (per Web-UI)
-
-Im Tab **Zeitplan** erscheint im aktiven Modus der Button **„Zurück auf täglich"**. Nach dem Klick wechselt die Kamera beim nächsten Aufwachen wieder auf den täglichen Modus.
+| Weg | Richtung | Hinweis |
+|---|---|---|
+| Schalter **Intervall-Modus** (Reiter Zeitplan) | beide | gilt ab dem nächsten Aufwachen |
+| **BOOT-Taste** mindestens 3 s halten | beide | nur, während die Kamera im Wartungs- oder Intervall-Betrieb bereit ist; sie schläft danach sofort ein |
+| Link **„→ Auf Intervall-Modus umschalten“** in der Status-Mail | Täglich → Intervall | öffnet das Mailprogramm mit ausgefülltem Empfänger und Betreff; Mail absenden. Wirkt erst am **nächsten** Morgen – sofort geht es per GPIO16 und Schalter |
+| Eigene Mail an das Kamerakonto mit dem Betreff `sopobihocam:aktiv` (bzw. dem eingestellten) | Täglich → Intervall | wird beim nächsten morgendlichen Aufwachen gelesen |
 
 ---
 
-## 7. Betriebsablauf verstehen
+## 7. Wartungsmodus
+
+Im Wartungsmodus sind Weboberfläche und OLED an, unabhängig vom Betriebsmodus.
+
+**Start**
+- GPIO16 kurz auf GND legen (auch mitten in der Nacht)
+- Kamera einschalten oder RST drücken
+
+**Dauer**
+- Mindestens **2 Minuten**
+- Danach Ende, sobald keine Web-Verbindung und kein Stream mehr besteht (frühestens 30 s nach der letzten Anfrage, bei längerer Wartezeit „Warten auf Besucher“ entsprechend später)
+- Ein erneuter Tasterdruck beginnt die 2 Minuten neu
+
+**Danach** schläft die Kamera entsprechend dem Modus: Täglich bis zum Morgen, Intervall für das Schlafintervall (nachts bis zum Morgen).
+
+**Gut zu wissen**
+- Nach dem Wecken per Taster wird keine Status-Mail gesendet.
+- Bei niedrigem Akku gibt es keinen Wartungsmodus.
+- Bleibt der Kontakt an GPIO16 geschlossen, ist das Wecken per Taster bis zum nächsten zeitgesteuerten Aufwachen abgeschaltet.
+
+---
+
+## 8. Ablauf
 
 ```
 Aufwachen
   │
-  ├─ Akkuspannung messen
-  │     └─ Zu niedrig (und kein USB)?
-  │           ├─ Noch keine Warnung gesendet → WLAN → NTP → Warn-Mail → Nachtschlaf
-  │           └─ Warnung bereits gesendet    → direkt Nachtschlaf (schont Akku)
+  ├─ Akku unter der Warnschwelle?
+  │     ├─ Noch keine Warnung gesendet → WLAN → Warn-Mail → Nachtschlaf
+  │     └─ Warnung bereits gesendet    → Nachtschlaf
   │
-  ├─ Modus „Täglich" (mode = 0)?
-  │     ├─ Kamera initialisieren (für Schnappschuss)
-  │     ├─ WLAN verbinden → NTP
-  │     │     └─ Kein WLAN → Nachtschlaf
-  │     ├─ Morgen-Mail senden (mit mailto-Link zum Umschalten)
-  │     ├─ IMAP prüfen: Befehlsmail vorhanden?
-  │     │     ├─ Ja → Modus auf „Aktiv" setzen → Kurzschlaf (ab jetzt aktiver Betrieb)
-  │     │     └─ Nein → Nachtschlaf bis sleep_start_h
-  │     └─ (Ende)
+  ├─ Taster oder Einschalten/Reset → Wartungsmodus (Abschnitt 7)
   │
-  └─ Modus „Aktiv" (mode = 1)?
-        ├─ Kamera initialisieren
-        ├─ WLAN verbinden → NTP-Zeitsynchronisation
-        │     └─ Kein WLAN → AP-Hotspot öffnen
-        ├─ Tageszeit erkannt (nach sleep_start_h)?
-        │     └─ Ja → Morgen-Status-Mail senden (einmal pro Tag, wenn konfiguriert)
-        ├─ Warten auf Browser-Client (wait_for_client_s)
-        │     ├─ Client verbindet → Stream läuft → wach bis Client trennt
-        │     └─ Kein Client → Nachtfenster prüfen:
-        │           ├─ Nacht → Nachtschlaf bis sleep_start_h
-        │           └─ Tag → Kurzschlaf (sleep_interval_s)
-        └─ (Schleife)
+  ├─ Modus Täglich
+  │     Kamera → WLAN (kein WLAN: Nachtschlaf) → Uhrzeit → Status-Mail → Postfach
+  │       ├─ Befehlsmail → auf Intervall umschalten → kurz schlafen
+  │       └─ sonst → Nachtschlaf
+  │
+  └─ Modus Intervall
+        Kamera → WLAN (kein WLAN: Hotspot, 10 min wach) → Uhrzeit
+        → tagsüber einmal pro Tag Status-Mail → auf Besucher warten
+          ├─ Stream oder offene Seite → wach bleiben
+          └─ niemand → Kurzschlaf, nachts Nachtschlaf
 ```
 
-**Konfigurationsseite offen:** Der Browser sendet alle paar Sekunden einen Heartbeat-Ping – die Kamera bleibt wach, solange die Seite offen ist.
+Ist im Modus Täglich noch kein WLAN eingetragen, öffnet die Kamera den Hotspot, damit man sie einrichten kann.
 
 ---
 
-## 8. Status-E-Mail (täglich, morgens)
+## 9. Status-E-Mail und Akkuwarnung
 
-Beim ersten Aufwachen nach der Nachtruhe sendet die Kamera automatisch eine Mail mit:
+### Status-Mail (einmal pro Tag, morgens)
 
-- Aktueller Akkuspannung
+Betreff „Sopobihocam: täglicher Status“, mit:
+
+- Akkuspannung
 - Anzahl der Stream-Verbindungen seit der letzten Mail
-- Aktuellem Betriebsmodus
-- Im täglichen Modus: klickbarer Link zum Umschalten auf „Aktiv"
-- Optional: JPEG-Schnappschuss als Anhang („Schnappschuss mitsenden" im Mail-Tab)
-- Optional: Diagnoseprotokoll als Anhang („Protokoll mitsenden" im Mail-Tab)
+- Betriebsmodus
+- Im Modus Täglich: Link zum Umschalten auf Intervall
+- Optional: Schnappschuss
+- Optional: Diagnoseprotokoll (`sopobihocam_log.txt`)
 
-Voraussetzung: SMTP-Zugangsdaten sind konfiguriert und WLAN ist verbunden. Bei einem Fehler wird es beim nächsten Aufwachen automatisch erneut versucht.
+Voraussetzung sind SMTP-Daten und WLAN. Schlägt der Versand fehl, versucht es die Kamera beim nächsten Aufwachen erneut.
+
+### Akkuwarnung
+
+Fällt die Akkuspannung unter die Schwelle, sendet die Kamera einmal „Sopobihocam: Batteriespannung niedrig“ und schläft dann nur noch lang. Die Warnung wird wieder scharf, wenn die Spannung über der Schwelle liegt.
 
 ---
 
-## 9. Diagnoseprotokoll
+## 10. Anzeigen und Tasten
 
-Alle Ereignisse werden mit Datum, Uhrzeit und Boot-Sekunden protokolliert:
+### OLED (nur im Wartungsmodus)
+
+| Zeile | Inhalt |
+|---|---|
+| 1 | Betriebsmodus (`TAEGLICH` / `INTERVALL`) |
+| 2 | IP-Adresse und WLAN-Signal, `AP 192.168.4.1` oder `kein WiFi` |
+| 3 | Uhrzeit |
+| 4 | Akkuspannung und Ladestand mit `lade`, `voll` oder `entl` (entlädt); ohne Akku `Kein Akku (USB)` |
+| unten | letzte Statusmeldung |
+
+Vor dem Einschlafen zeigt das Display einige Sekunden die Schlafdauer.
+
+### Lade-LED
+
+Die gelbe LED leuchtet, während der Akku geladen wird – auch im Deep Sleep, denn der AXP2101 lädt selbstständig.
+
+### Tasten
+
+| Taste | Wirkung |
+|---|---|
+| Taster an GPIO16 | Weckt die Kamera und startet den Wartungsmodus |
+| BOOT kurz | Verlängert die Wachzeit |
+| BOOT mindestens 3 s | Schaltet zwischen Täglich und Intervall um |
+| RST | Neustart (startet den Wartungsmodus) |
+
+> BOOT beim Einschalten oder Reset **nicht** gedrückt halten, sonst startet der Download-Modus.
+
+---
+
+## 11. Firmware-Update per OTA
+
+### Firmware kompilieren
+
+```
+"C:\Program Files\Arduino IDE\resources\app\lib\backend\resources\arduino-cli.exe" compile --fqbn "esp32:esp32:esp32s3:PSRAM=opi,FlashMode=qio,FlashSize=16M,PartitionScheme=default_8MB,CDCOnBoot=cdc" --libraries "C:\Users\<username>\Nextcloud\Documents\Elektronikprojekte\Arduino\libraries" --output-dir "C:\Users\<username>\Nextcloud\Documents\Elektronikprojekte\Arduino\Sopobihocam\build" "C:\Users\<username>\Nextcloud\Documents\Elektronikprojekte\Arduino\Sopobihocam" && del /q "C:\Users\<username>\Nextcloud\Documents\Elektronikprojekte\Arduino\Sopobihocam\build\*.bootloader.bin" "C:\Users\<username>\Nextcloud\Documents\Elektronikprojekte\Arduino\Sopobihocam\build\*.partitions.bin" "C:\Users\<username>\Nextcloud\Documents\Elektronikprojekte\Arduino\Sopobihocam\build\*.merged.bin" "C:\Users\<username>\Nextcloud\Documents\Elektronikprojekte\Arduino\Sopobihocam\build\*.elf" "C:\Users\<username>\Nextcloud\Documents\Elektronikprojekte\Arduino\Sopobihocam\build\*.map"
+```
+
+Die fertige Datei liegt danach unter `build\Sopobihocam.ino.bin`.
+
+### Hochladen
+
+1. GPIO16 kurz auf GND legen und die Weboberfläche öffnen
+2. Reiter **System** → **Firmware**
+3. `Sopobihocam.ino.bin` auswählen → **Hochladen und neu starten**
+4. Nach dem Upload startet die Kamera neu. Dieser Neustart führt **nicht** in den Wartungsmodus: Im Modus Täglich läuft der normale Morgenablauf, danach schläft sie.
+5. Zur Kontrolle GPIO16 erneut auf GND legen und im Reiter **System** die Version prüfen
+
+---
+
+## 12. Diagnoseprotokoll
 
 ```
 [T+12s|12.04.26 08:01:15] [NTP] Sync OK: 12.04.2026 08:01:15 (DE Lokalzeit)
 [T+0s|--.--.-- --:--:--]  [BOOT] Reset – Grund: Brownout
 ```
 
-- **Format**: `[T+Xs|TT.MM.JJ HH:MM:SS]` – vor NTP-Sync erscheint `--.--.-- --:--:--`
-- **Reset-Grund**: Bei unerwartetem Neustart wird die Ursache protokolliert (Brownout, Watchdog, Panic, Einschalten etc.)
-- **Maximale Größe**: 200 KB; bei Überschreitung wird die ältere Hälfte automatisch verworfen
-- **Download / Löschen**: Im System-Tab der Konfigurationsseite (Löschen mit Bestätigungsdialog)
+- **Format**: `[T+Sekunden seit Start|Datum Uhrzeit]`; vor der ersten Zeitsynchronisation steht `--.--.-- --:--:--`
+- **Reset-Grund**: Ursache eines Neustarts (Brownout, Watchdog, Absturz, Einschalten usw.)
+- **Größe**: max. 200 KB; dann wird die ältere Hälfte verworfen
+- **Herunterladen / Löschen**: Reiter **System**
 
 ---
 
-## 10. RGB-LED Statusanzeige
+## 13. Bekannte Einschränkungen
 
-| Farbe | Bedeutung |
-|---|---|
-| Blau (dauerhaft) | Kamera bootet |
-| Grün (kurz, 1 s) | WLAN verbunden, betriebsbereit |
-| Rot (gedimmt) | Kamera aktiv (Stream oder Konfiguration) |
-| Hellrot blinkend | AP-Modus (Hotspot aktiv) |
-
----
-
-## 11. Firmware-Update per OTA (Over-the-Air)
-
-Nach der Erstkonfiguration können neue Firmware-Versionen direkt über den Browser eingespielt werden — ohne USB-Kabel.
-
-### Voraussetzungen
-- Kamera ist mit dem WLAN verbunden (STA-Modus)
-- Konfigurationsseite ist geöffnet (Kamera bleibt wach)
-
-### Firmware kompilieren
-
-```
-"C:\Program Files\Arduino IDE\resources\app\lib\backend\resources\arduino-cli.exe" compile --fqbn "esp32:esp32:esp32s3:PSRAM=opi,FlashMode=qio,FlashSize=8M,PartitionScheme=default_8MB" --libraries "C:\Users\<username>\Nextcloud\Documents\Elektronikprojekte\Arduino\libraries" --output-dir "C:\Users\<username>\Nextcloud\Documents\Elektronikprojekte\Arduino\Sopobihocam\build" "C:\Users\<username>\Nextcloud\Documents\Elektronikprojekte\Arduino\Sopobihocam" && del /q "C:\Users\<username>\Nextcloud\Documents\Elektronikprojekte\Arduino\Sopobihocam\build\*.bootloader.bin" "C:\Users\<username>\Nextcloud\Documents\Elektronikprojekte\Arduino\Sopobihocam\build\*.partitions.bin" "C:\Users\<username>\Nextcloud\Documents\Elektronikprojekte\Arduino\Sopobihocam\build\*.merged.bin" "C:\Users\<username>\Nextcloud\Documents\Elektronikprojekte\Arduino\Sopobihocam\build\*.elf" "C:\Users\<username>\Nextcloud\Documents\Elektronikprojekte\Arduino\Sopobihocam\build\*.map"
-```
-
-> **Hinweis Pfade:** Auf dem zweiten Rechner `<username>` durch den eigenen Windows-Benutzernamen ersetzen.
-
-Die fertige Datei liegt danach unter: `build\Sopobihocam.ino.bin`
-
-### Upload
-
-1. Konfigurationsseite öffnen (`http://sopobihocam.fritz.box`)
-2. Tab **System** → **Firmware-Update (OTA)**
-3. `Sopobihocam.ino.bin` auswählen → **Firmware hochladen**
-4. Fortschrittsbalken zeigt den Upload-Fortschritt
-5. Nach erfolgreichem Upload startet die Kamera automatisch neu; der Browser lädt die Seite nach ~12 Sekunden selbstständig neu
-6. Im System-Tab die angezeigte Firmware-Version prüfen, um den Erfolg zu bestätigen
-
-> **Sicherheit:** Das ESP32-OTA-System prüft Magic Byte und MD5-Prüfsumme der Datei. Offensichtlich falsche Dateien werden vor dem Flashen abgewiesen. Die alte Firmware bleibt auf der zweiten OTA-Partition erhalten und kann per USB-Upload wiederhergestellt werden.
-
----
-
-## 12. Bekannte Einschränkungen
-
-- **Deep Sleep = kein COM8**: Während die Kamera schläft, ist der serielle Port nicht verfügbar. Für einen USB-Upload muss der Bootloader-Modus manuell aktiviert werden (s. Abschnitt 1).
-- **Kein Ausschalten des Kameramoduls im Schlaf**: Das OV2640-Modul hat keinen Power-Down-Pin auf diesem Board → ~20 mA Ruhestrom auch im Deep Sleep.
-- **NTP nach Power-Off weg**: Nach einem vollständigen Stromausfall (nicht Deep Sleep) geht die NTP-Zeit verloren. Die Kamera synchronisiert sie beim nächsten WLAN-Connect neu. Bis dahin erscheinen Log-Zeitstempel als `--.--.-- --:--:--` und der Nachtmodus greift erst nach der Synchronisation.
+- **Deep Sleep = kein COM-Port**: Vor einem USB-Upload die Kamera per GPIO16 wecken.
+- **Kein Passwort**: Weboberfläche und Stream sind für jeden im selben Netz offen. Keine Portfreigabe ins Internet einrichten.
+- **Zeit nach Stromausfall**: Nach vollständigem Stromverlust fehlt die Uhrzeit bis zur nächsten WLAN-Verbindung; so lange greift die Nachtruhe nicht.
+- **Uhr im Schlaf**: Der interne Taktgeber weicht um einige Prozent ab. Das Aufwachen am Morgen kann sich entsprechend verschieben.
+- **Bilder im Dunkeln**: Es treten Streifen auf, vor allem in schwach beleuchteten Ecken. Mehr Licht hilft; Nachtsicht hellt auf, beseitigt die Streifen aber nicht.
+- **Kälte**: Der Akku hat keine Temperaturüberwachung (nicht unter 0 °C laden).
+- **Stromverbrauch**: Auf diesem Board noch nicht gemessen.
