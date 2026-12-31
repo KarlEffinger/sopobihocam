@@ -45,8 +45,12 @@
 
 // --- Keine RGB-/Status-LED am Board (GPIO48 = Kamera D2) ---
 // --- IR-LED: nur AN/AUS, ohne Transistor, direkt an 3,3 V (DCDC3) + Vorwiderstand ---
-//     Schalten über pmuIrSupply(); kein GPIO, kein PWM (GPIO16 bleibt frei).
+//     Schalten über pmuIrSupply(); kein GPIO, kein PWM.
 #define IR_LED_ONOFF
+
+// --- Wartungstaster: GPIO16 (5-Pin-Leiste) gegen GND, interner Pull-up ---
+//     Weckt aus dem Deep Sleep (ext0) bzw. startet im Wachzustand den Wartungsmodus.
+#define WAKE_BTN_PIN    GPIO_NUM_16
 
 #else  // BOARD_FREENOVE_S3_CAM
 // --- Kamera-Pins (Freenove ESP32-S3-WROOM) ---
@@ -108,12 +112,14 @@ bool  pmuVbusPresent();
 void  oledInit();
 void  oledMessage(const char *msg);
 void  oledService();
+void  oledStart();
 void  oledOff();
 void  oledSleepNotice(uint32_t sleep_s);
 #else
 inline void oledInit() {}
 inline void oledMessage(const char*) {}
 inline void oledService() {}
+inline void oledStart() {}
 inline void oledOff() {}
 inline void oledSleepNotice(uint32_t) {}
 inline bool  pmuInit()              { return true; }
@@ -155,11 +161,15 @@ void logLine(const char* format, ...);
 #define DEFAULT_IMAP_PORT       993
 #define DEFAULT_IMAP_CMD        "sopobihocam:aktiv"
 
+// --- Wartungsmodus ---
+#define MAINT_MIN_MS     (2UL * 60UL * 1000UL)  // Mindestdauer: 2 min auf eine Web-Verbindung warten
+#define MAINT_IDLE_MIN_MS 30000UL               // so lange ohne Anfrage = Verbindung beendet
+
 // --- AP-Konfiguration ---
 #define AP_SSID          "sopobihocam"
 #define AP_IP            IPAddress(192, 168, 4, 1)
 #define AP_GATEWAY       IPAddress(192, 168, 4, 1)
-#define AP_WAKE_MS       (10UL * 60UL * 1000UL)  // AP-Modus: 10 min wach, bevor Deep Sleep
+#define AP_WAKE_MS       (10UL * 60UL * 1000UL)  // AP außerhalb der Wartung: 10 min wach
 #define AP_SUBNET        IPAddress(255, 255, 255, 0)
 #define MDNS_HOSTNAME    "sopobihocam"
 
@@ -188,12 +198,15 @@ struct Config {
   String   imap_host;           // IMAP-Server für Befehlsempfang
   uint16_t imap_port;           // IMAP-Port (993 = SSL)
   String   imap_cmd;            // Betreff-String zum Umschalten auf Modus 1
+  bool     night_mode;          // Nachtsicht: längere Belichtung, halbe Bildrate
 };
 
 // --- Globale Variablen (extern) ---
 extern Config cfg;
 extern bool rgbBlinking;
 extern volatile bool streamClientConnected;
+
+void applyNightMode();      // camera_manager.ino: cfg.night_mode auf den Sensor anwenden
 
 // --- Mail-Funktionen (mail_sender.cpp) ---
 bool sendWarningMail(float batt_v);
@@ -213,7 +226,7 @@ extern uint32_t rtc_ntp_accum_s;     // time_manager.ino, auch in sleep_manager.
 extern WebServer server;
 extern unsigned long lastClientActivity;
 extern bool apMode;
-extern bool serviceSession;
+extern bool serviceSession;       // true = Wartungsmodus
 int wifiSignalPercent();   // wifi_manager.ino: 1–100 %, -1 = kein Heimnetz
 extern uint8_t ledCurrentPct;
 

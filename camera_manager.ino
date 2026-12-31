@@ -2,6 +2,22 @@
 // Kamera-Manager – Init mit Retries, OV2640 NoIR
 // ============================================================
 
+// Nachtsicht: Leerzeilen verlängern das Bild auf etwa die doppelte Dauer, die
+// Belichtungsautomatik kann entsprechend länger belichten und muss weniger verstärken
+// (weniger Zeilenrauschen). VGA nutzt den SVGA-Sensormodus mit 672 Zeilen je Bild.
+#define NIGHT_EXTRA_LINES  672
+#define OV2640_SENSOR_REG(r)  (0x100 | (r))   // Registerbank "Sensor"
+
+void applyNightMode() {
+  sensor_t *s = esp_camera_sensor_get();
+  if (!s || s->id.PID != OV2640_PID) return;
+  int lines = cfg.night_mode ? NIGHT_EXTRA_LINES : 0;
+  s->set_aec2(s, cfg.night_mode ? 1 : 0);
+  s->set_reg(s, OV2640_SENSOR_REG(0x46), 0xFF, lines & 0xFF);   // FLL
+  s->set_reg(s, OV2640_SENSOR_REG(0x47), 0xFF, lines >> 8);     // FLH
+  logLine("[CAM] Nachtsicht %s\n", cfg.night_mode ? "an" : "aus");
+}
+
 // Kamera initialisieren (max. CAMERA_MAX_RETRIES Versuche)
 bool initCamera() {
   // Komplett nullen: neuere esp32-camera-Versionen haben Zusatzfelder (z. B. jpeg_buffer_size,
@@ -26,8 +42,8 @@ bool initCamera() {
   config.pin_sccb_scl = CAM_PIN_SIOC;
   config.pin_pwdn     = CAM_PIN_PWDN;
   config.pin_reset    = CAM_PIN_RESET;
-  // 20 MHz: Standard für OV2640 (OV3660 brauchte 10 MHz)
-  config.xclk_freq_hz = 20000000;
+  // 10 MHz statt der üblichen 20 MHz: Test gegen Zeilenrauschen (halbe Bildrate)
+  config.xclk_freq_hz = 10000000;
   config.pixel_format  = PIXFORMAT_JPEG;
   config.frame_size    = FRAMESIZE_VGA;   // VGA (640x480)
   config.jpeg_quality  = 12;
@@ -39,10 +55,10 @@ bool initCamera() {
     config.jpeg_quality = 12;
     config.fb_count     = 2;
     config.grab_mode    = CAMERA_GRAB_LATEST;
-    logLine("[CAM] PSRAM erkannt, VGA JPEG q12, fb_count=2, XCLK 20 MHz\n");
+    logLine("[CAM] PSRAM erkannt, VGA JPEG q12, fb_count=2, XCLK 10 MHz\n");
   } else {
     config.fb_location  = CAMERA_FB_IN_DRAM;
-    logLine("[CAM] Kein PSRAM, VGA JPEG, XCLK 20 MHz\n");
+    logLine("[CAM] Kein PSRAM, VGA JPEG, XCLK 10 MHz\n");
   }
 
   // Kamera-Rails (AXP2101) einschalten, bevor die Kamera angesprochen wird
@@ -86,11 +102,11 @@ bool initCamera() {
         s->set_awb_gain(s, 1);         // AWB-Gain ein
         s->set_wb_mode(s, 0);          // Auto-WB-Modus
         s->set_exposure_ctrl(s, 1);    // Auto-Belichtung ein
-        s->set_aec2(s, 0);             // Night-Mode AEC aus: kürzere Belichtung, weniger Bewegungsunschärfe
         s->set_gain_ctrl(s, 1);        // Auto-Gain ein
         s->set_gainceiling(s, GAINCEILING_4X); // Gain-Limit: Kompromiss Helligkeit/Rauschen
         s->set_lenc(s, 1);             // Linsenkorrektur ein
         s->set_dcw(s, 1);              // Downsize-Filter ein (wichtig für VGA-Qualität)
+        applyNightMode();              // gespeicherte Einstellung (Standard: aus)
         logLine("[CAM] OV2640 NoIR-Einstellungen angewendet\n");
 
         // Warmup: erste 5 Frames verwerfen (AE-Stabilisierung)

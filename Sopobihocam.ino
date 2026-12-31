@@ -33,13 +33,16 @@ bool apMode = false;
 uint8_t ledCurrentPct = 0;
 bool rgbBlinking = false;
 volatile bool streamClientConnected = false;
-bool  serviceSession = false;  // Wartungsfenster nach manuellem Start (Web-UI trotz Modus 0)
+bool  serviceSession = false;  // Wartungsmodus: Web-UI + OLED, unabhängig vom Betriebsmodus
+unsigned long maintStartMs = 0;
 float batt_v_at_boot = 0.0f;  // Batteriespannung beim Boot (für Nacht-Health-Mail)
 
 void setup() {
   Serial.begin(115200);
   Serial.setTxTimeoutMs(0);   // Native USB-CDC: nie blockieren, wenn kein Host angeschlossen (Akkubetrieb)
   delay(100);
+  correctTimeAfterEarlyWake();   // vor dem ersten Log-Zeitstempel
+  wakeButtonInit();
   loggerInit();       // Filesystem-Logger so früh wie möglich starten
   applyTimezone();    // TZ-Variable setzen (geht im Deep Sleep verloren) → Log-Zeitstempel in Lokalzeit
 
@@ -59,7 +62,9 @@ void setup() {
 
   // --- Wake-Up-Grund und Reset-Ursache loggen ---
   esp_sleep_wakeup_cause_t cause = esp_sleep_get_wakeup_cause();
-  if (cause == ESP_SLEEP_WAKEUP_TIMER) {
+  if (wokenByButton()) {
+    logLine("[BOOT] Wake-Up durch Taster (GPIO16)\n");
+  } else if (cause == ESP_SLEEP_WAKEUP_TIMER) {
     logLine("[BOOT] Wake-Up durch Timer\n");
   } else {
     const char* resetReason = "Unbekannt";
@@ -77,13 +82,20 @@ void setup() {
     logLine("[BOOT] Reset – Grund: %s\n", resetReason);
   }
 
+  // --- Wartungsmodus: Taster oder manuelles Einschalten/Reset (nicht Timer, Brownout, Absturz) ---
+  esp_reset_reason_t rr = esp_reset_reason();
+  bool buttonWake = wokenByButton();
+  if (wakeButtonTaken()) buttonWake = true;   // beim Booten bereits gedrückt
+  clearMaintRequest();
+  serviceSession = buttonWake || rr == ESP_RST_POWERON || rr == ESP_RST_EXT;
+
   // --- NVS laden ---
   loadConfig();
   oledMessage("Boot...");
 
   // --- PMU (AXP2101) initialisieren: vor Akkumessung und Kamera ---
   pmuInit();
-  oledInit();          // OLED + BOOT-Taste (nach Kaltstart 60 s Status)
+  oledInit();          // OLED + BOOT-Taste (Display nur im Wartungsmodus an)
 
   // --- Batteriespannung messen ---
   float batt_v = measureBatteryVoltage();
@@ -134,13 +146,9 @@ void setup() {
     logLine("[BOOT] Keine WiFi-SSID – überspringe Modus 0, starte AP/Web-UI zur Konfiguration\n");
     dailyMode = false;
   }
-  // Wartungsfenster: Nach manuellem Einschalten/Reset (nicht nach Timer-Wake, Brownout oder
-  // Absturz) läuft auch im täglichen Modus einmalig die Web-UI, sonst käme man nie an die
-  // Einstellungen. Der gespeicherte Modus bleibt unverändert.
-  esp_reset_reason_t rr = esp_reset_reason();
-  if (dailyMode && (rr == ESP_RST_POWERON || rr == ESP_RST_EXT)) {
-    logLine("[BOOT] Manueller Start – Wartungsfenster (Web-UI) trotz Modus 0\n");
-    serviceSession = true;
+  // Im Wartungsmodus läuft auch im täglichen Modus die Web-UI; der Modus bleibt unverändert.
+  if (serviceSession) {
+    logLine("[BOOT] Wartungsmodus (Web-UI + OLED)\n");
     dailyMode = false;
   }
   if (dailyMode) {
@@ -200,7 +208,10 @@ void setup() {
   // --- Kamera initialisieren ---
   // IR-LED LEDC erst nach initCamera() konfigurieren: Kamera belegt LEDC_CHANNEL_0/TIMER_0
   // (20 MHz XCLK), danach wählt ledcAttach() automatisch einen konfliktfreien Timer.
-  if (!initCamera()) {
+  bool cameraReady = initCamera();
+  if (!cameraReady && serviceSession) {
+    logLine("[BOOT] Kamera-Init fehlgeschlagen – Wartung ohne Kamera\n");
+  } else if (!cameraReady) {
     logLine("[BOOT] Kamera-Init fehlgeschlagen, sende Warnmail\n");
     if (connectSTA(WIFI_STA_TIMEOUT_MS)) {
       sendWarningMail(batt_v);
@@ -222,7 +233,8 @@ void setup() {
     syncNTP();
   }
   // Tageszeit erkannt → Morgen-Health-Mail senden (einmal pro Tag)
-  if (!apMode && !isNightTime()) {
+  // Nach Taster-Wecken keine Mail: die Web-UI soll sofort erreichbar sein
+  if (!apMode && !isNightTime() && !buttonWake) {
     checkAndSendMorningHealthMail(batt_v_at_boot);
   }
 
@@ -235,6 +247,7 @@ void setup() {
 
   // --- Aktivitäts-Timer initialisieren ---
   lastClientActivity = millis();
+  maintStartMs = millis();
 
   // --- RGB-LED: schwaches Grün = Kamera + WiFi OK ---
   statusLedWrite(0, 20, 0);
@@ -263,13 +276,34 @@ void loop() {
     }
   }
 
-  // Sleep wenn kein Stream-Client verbunden und keine Web-UI-Aktivität
-  // Im AP-Modus (Erstkonfiguration, kein WiFi) deutlich länger wach bleiben, damit man sich
-  // mit dem Handy verbinden und die Web-UI öffnen kann. Heartbeat/BOOT-Taste verlängern weiter.
+  // Taster während des Wachzustands: Wartungsmodus starten bzw. 2 Minuten neu beginnen
+  if (wakeButtonTaken()) {
+    if (!serviceSession) logLine("[LOOP] Taster – Wartungsmodus\n");
+    serviceSession = true;
+    maintStartMs = lastClientActivity = millis();
+    oledStart();
+  }
+
+  if (streamClientConnected) return;
+
+  if (serviceSession) {
+    // Mindestens MAINT_MIN_MS warten, danach Ende, sobald keine Verbindung mehr besteht.
+    // Offene Web-UI meldet sich per /ping alle wait_for_client_s/3 Sekunden.
+    unsigned long idleMs = (unsigned long)cfg.wait_for_client_s * 1000UL;
+    if (idleMs < MAINT_IDLE_MIN_MS) idleMs = MAINT_IDLE_MIN_MS;
+    if (millis() - maintStartMs < MAINT_MIN_MS || millis() - lastClientActivity <= idleMs) return;
+
+    logLine("[LOOP] Wartungsmodus beendet\n");
+    if (cfg.mode == 0 || (!apMode && isNightTime())) enterNightSleep();
+    else enterDeepSleep();
+    return;
+  }
+
+  // Intervall-Modus: Sleep wenn keine Web-UI-Aktivität
+  // Im AP-Modus (kein WiFi) deutlich länger wach bleiben, damit man sich verbinden kann.
   unsigned long wakeWindowMs = (unsigned long)cfg.wait_for_client_s * 1000UL;
-  if ((apMode || serviceSession) && wakeWindowMs < AP_WAKE_MS) wakeWindowMs = AP_WAKE_MS;
-  if (!streamClientConnected &&
-      millis() - lastClientActivity > wakeWindowMs) {
+  if (apMode && wakeWindowMs < AP_WAKE_MS) wakeWindowMs = AP_WAKE_MS;
+  if (millis() - lastClientActivity > wakeWindowMs) {
     if (!apMode && isNightTime()) {
       logLine("[LOOP] Nachtfenster (%02d:00–%02d:00) – Nachtschlaf\n",
               cfg.sleep_end_h, cfg.sleep_start_h);

@@ -1,12 +1,11 @@
 // ============================================================
 // OLED-Status (0,96" SSD1306 128x64, I2C 0x3C) + BOOT-Taste (GPIO0)
 //
-// Das OLED sieht man nur bei Inbetriebnahme/Wartung:
-//  - Nach Kaltstart (Power-On/Reset) 60 s an, nach Timer-Wake bleibt es AUS
-//    (Energie sparen, im Aktivmodus wacht das Board alle 60 s auf).
-//  - Kurzer Druck auf BOOT: Display an (60 s) + Wach-Timer zurücksetzen.
+// Das OLED ist ausschließlich im Wartungsmodus an (Taster an GPIO16 oder Einschalten/Reset),
+// und zwar für dessen ganze Dauer. Sonst bleibt es AUS (Energie sparen).
+//  - Kurzer Druck auf BOOT: Wach-Timer zurücksetzen.
 //  - Langer Druck (>= 3 s): Modus täglich <-> Intervall umschalten (wie Web-UI-Schalter).
-//    Wirkt nur, solange die Hauptschleife läuft (Intervall-Modus oder Wartungsfenster nach Reset).
+//    Wirkt nur, solange die Hauptschleife läuft (Intervall-Modus oder Wartungsmodus).
 // Hinweis: BOOT (GPIO0) beim Einschalten/Reset NICHT halten = Download-Modus.
 // .cpp wegen Arduino-Autoprototyping (siehe CLAUDE.md).
 // ============================================================
@@ -19,7 +18,6 @@
 #include <U8g2lib.h>
 
 #define OLED_BOOT_BTN_PIN   0
-#define OLED_ON_MS          60000UL
 #define OLED_LONGPRESS_MS   3000UL
 
 void getTimeString(char *buf, size_t len);   // time_manager.ino
@@ -29,7 +27,6 @@ void enterDeepSleep();                       // sleep_manager.ino
 static U8G2_SSD1306_128X64_NONAME_F_HW_I2C u8g2(U8G2_R0, U8X8_PIN_NONE);
 static bool          oledReady = false;
 static bool          oledOn    = false;
-static unsigned long oledOnUntil = 0;
 static unsigned long lastDraw = 0;
 static char          oledMsg[24] = "";
 
@@ -66,13 +63,14 @@ static void draw() {
 }
 
 static void turnOn() {
-  if (!oledReady) return;
+  if (!oledReady || !serviceSession) return;
   u8g2.setPowerSave(0);
   oledOn = true;
-  oledOnUntil = millis() + OLED_ON_MS;
   draw();
   lastDraw = millis();
 }
+
+void oledStart() { turnOn(); }
 
 void oledOff() {
   if (!oledReady || !oledOn) return;
@@ -86,8 +84,7 @@ void oledInit() {
   oledReady = u8g2.begin();
   u8g2.setBusClock(400000);
   if (!oledReady) { logLine("[OLED] Init fehlgeschlagen\n"); return; }
-  bool coldBoot = (esp_sleep_get_wakeup_cause() != ESP_SLEEP_WAKEUP_TIMER);
-  if (coldBoot) turnOn(); else u8g2.setPowerSave(1);
+  if (serviceSession) turnOn(); else u8g2.setPowerSave(1);
 }
 
 // Vor dem Deep Sleep: Schlafdauer anzeigen und kurz warten, damit man es lesen kann.
@@ -131,10 +128,7 @@ void oledService() {
     pressStart = 0;
   }
 
-  if (oledOn) {
-    if (millis() > oledOnUntil) { oledOff(); return; }
-    if (millis() - lastDraw >= 1000) { draw(); lastDraw = millis(); }
-  }
+  if (oledOn && millis() - lastDraw >= 1000) { draw(); lastDraw = millis(); }
 }
 
 #endif

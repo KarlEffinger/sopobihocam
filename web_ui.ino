@@ -70,7 +70,9 @@ progress{width:100%;height:10px;accent-color:var(--a)}
 <div class="view"><img id="preview" alt="Live-Bild aus dem Nistkasten"><span id="chip">Verbinde …</span></div>
 <div class="note" style="display:%SETUP_HINT_DISPLAY%"><b>Noch kein WLAN eingerichtet.</b><br>Trag die WLAN-Daten unter <a href="#" onclick="tab(3);return false">System</a> ein, damit die Kamera ins Heimnetz findet.</div>
 <div class="card"><div class="sw"><div><b>Infrarot-Licht</b><div class="hint">Leuchtet, solange die Kamera wach ist.</div></div>
-<div><span id="irt"></span><button id="ir" class="swb" role="switch" aria-checked="%IR_ON%" aria-label="Infrarot-Licht" onclick="irToggle()"></button></div></div></div>
+<div><span id="irt"></span><button id="ir" class="swb" role="switch" aria-checked="%IR_ON%" aria-label="Infrarot-Licht" onclick="irToggle()"></button></div></div>
+<div class="sw"><div><b>Nachtsicht</b><div class="hint">Belichtet länger: heller und ruhiger im Dunkeln, aber halbe Bildrate und unschärfer bei Bewegung.</div></div>
+<div><span id="nvt"></span><button id="nv" class="swb" role="switch" aria-checked="%NIGHT_ON%" aria-label="Nachtsicht" onclick="nvToggle()"></button></div></div></div>
 <div class="card"><h2>Zustand</h2>
 <div class="r"><span>Akku</span><b id="batt">…</b></div>
 <div class="r"><span>Uhrzeit</span><b id="clock">…</b></div>
@@ -151,7 +153,9 @@ function pv(){clearTimeout(pt);if(cur!=0||document.hidden)return;var i=new Image
 document.addEventListener('visibilitychange',pv);
 function irShow(){$('irt').textContent=$('ir').getAttribute('aria-checked')=='true'?'An':'Aus'}
 function irToggle(){var b=$('ir'),on=b.getAttribute('aria-checked')!='true';b.setAttribute('aria-checked',on);irShow();j('/led?brightness='+(on?100:0)).catch(function(){b.setAttribute('aria-checked',!on);irShow()})}
-function st(){j('/battery').then(function(d){var v=d.voltage;$('batt').textContent=v<1?'Kein Akku (USB)':v.toFixed(2).replace('.',',')+' V'+(d.percent>=0?' · '+d.percent+' %':'')+' · '+(d.charging?'lädt':d.usb?'voll':'entlädt')}).catch(function(){});j('/time').then(function(d){$('clock').textContent=d.time;$('sig').textContent=d.signal<0?'kein Heimnetz':d.signal+' % · '+(d.signal>=50?'gut':d.signal>=25?'mäßig':'schwach')}).catch(function(){})}
+function nvShow(){$('nvt').textContent=$('nv').getAttribute('aria-checked')=='true'?'An':'Aus'}
+function nvToggle(){var b=$('nv'),on=b.getAttribute('aria-checked')!='true';b.setAttribute('aria-checked',on);nvShow();j('/night?on='+(on?1:0)).catch(function(){b.setAttribute('aria-checked',!on);nvShow()})}
+function st(){j('/battery').then(function(d){$('nv').setAttribute('aria-checked',!!d.night);nvShow();var v=d.voltage;$('batt').textContent=v<1?'Kein Akku (USB)':v.toFixed(2).replace('.',',')+' V'+(d.percent>=0?' · '+d.percent+' %':'')+' · '+(d.charging?'lädt':d.usb?'voll':'entlädt')}).catch(function(){});j('/time').then(function(d){$('clock').textContent=d.time;$('sig').textContent=d.signal<0?'kein Heimnetz':d.signal+' % · '+(d.signal>=50?'gut':d.signal>=25?'mäßig':'schwach')}).catch(function(){})}
 var F=['wifi_ssid','wifi_pass','wait_for_client','sleep_interval','batt_min_v','mail_host','mail_port','mail_user','mail_pass','mail_to','sleep_start_h','sleep_end_h','imap_host','imap_port','imap_cmd'];
 function save(){var p=new URLSearchParams();for(var k=0;k<F.length;k++){var e=$(F[k]);if(!e.checkValidity()){var l=document.querySelector('label[for='+F[k]+']');tab(+e.closest('.p').id.slice(1));e.focus();msg('Bitte prüfen: '+(l?l.textContent:F[k])+(e.min!==''?' (erlaubt: '+e.min+' bis '+e.max+')':''),1);return}p.append(F[k],e.value)}
 p.append('mail_snapshot',$('mail_snapshot').checked?'1':'0');p.append('mail_log',$('mail_log').checked?'1':'0');
@@ -167,7 +171,7 @@ x.upload.onprogress=function(e){if(e.lengthComputable){var q=Math.round(e.loaded
 x.onload=function(){try{var d=JSON.parse(x.responseText);if(d.ok){$('ob').value=100;var s=12;(function c(){res('os','Fertig. Die Kamera startet neu, Seite lädt in '+s+' s.');if(s--)setTimeout(c,1000);else location.reload()})()}else res('os','Fehler: '+(d.error||'unbekannt'),1)}catch(e){res('os','Antwort nicht lesbar',1)}};
 x.onerror=function(){res('os','Verbindung beim Upload verloren',1)};x.send(fd)}
 $('stream').href='http://'+location.hostname+':81/stream';
-irShow();modeShow();st();setInterval(st,15000);pv();
+irShow();nvShow();modeShow();st();setInterval(st,15000);pv();
 setInterval(function(){fetch('/ping').catch(function(){})},%HEARTBEAT_MS%);
 fetch('/logsize').then(function(r){return r.json()}).then(function(d){$('ls').textContent=(d.size/1024).toFixed(1).replace('.',',')}).catch(function(){});
 </script></body></html>
@@ -209,6 +213,7 @@ String buildConfigPage() {
   page.replace("%MAIL_LOG%",      cfg.mail_log      ? "checked" : "");
   page.replace("%IMAP_PORT%",     String(cfg.imap_port));
   page.replace("%IR_ON%",         cfg.led_brightness > 0 ? "true" : "false");
+  page.replace("%NIGHT_ON%",      cfg.night_mode ? "true" : "false");
   page.replace("%MODE_SHORT%",    cfg.mode == 0 ? "Täglich" : "Intervall");
   page.replace("%MODE_LABEL%",    cfg.mode == 0 ? "Täglich (1× pro Tag)"
                                                 : "Intervall (alle " + String(cfg.sleep_interval_s) + " s)");
@@ -303,7 +308,9 @@ void handleTestMail() {
   String user = server.arg("mail_user");
   String pass = server.arg("mail_pass");
   String errorMsg;
-  if (testMailConnection(host, port, user, pass, errorMsg)) {
+  bool ok = testMailConnection(host, port, user, pass, errorMsg);
+  lastClientActivity = millis();   // Test blockiert lange: Wach-Timer danach neu starten
+  if (ok) {
     server.send(200, "application/json", "{\"ok\":true}");
   } else {
     server.send(200, "application/json",
@@ -325,7 +332,13 @@ void handleBattery() {
   server.send(200, "application/json",
               "{\"voltage\":" + String(v, 3) + ",\"percent\":" + String(pmuBatteryPercent()) +
               ",\"charging\":" + (pmuIsCharging() ? "true" : "false") +
-              ",\"usb\":" + (pmuVbusPresent() ? "true" : "false") + "}");
+              ",\"usb\":" + (pmuVbusPresent() ? "true" : "false") +
+              // Für die Viewer-App: Countdown, Nachtruhe und Modus
+              ",\"night\":" + (cfg.night_mode ? "true" : "false") +
+              ",\"mode\":" + String(cfg.mode) +
+              ",\"sleep_interval\":" + String(cfg.sleep_interval_s) +
+              ",\"sleep_start\":" + String(cfg.sleep_start_h) +
+              ",\"sleep_end\":" + String(cfg.sleep_end_h) + "}");
 }
 
 // --- LED-Steuerung ---
@@ -365,6 +378,16 @@ void handleLed() {
   setLedWarmWhite(pct);
   server.send(200, "application/json",
               "{\"ok\":true,\"brightness\":" + String(pct) + "}");
+}
+
+// --- Nachtsicht (auch von der Viewer-App aus, daher CORS-Header) ---
+void handleNight() {
+  lastClientActivity = millis();
+  saveNightMode(server.arg("on") == "1");
+  applyNightMode();
+  server.sendHeader("Access-Control-Allow-Origin", "*");
+  server.send(200, "application/json",
+              String("{\"ok\":true,\"night\":") + (cfg.night_mode ? "true" : "false") + "}");
 }
 
 // --- Modus umschalten ---
@@ -426,6 +449,7 @@ void setupWebServer() {
   server.on("/testmail",      HTTP_POST, handleTestMail);
   server.on("/time",          HTTP_GET,  handleTime);
   server.on("/setmode",       HTTP_GET,  handleSetMode);
+  server.on("/night",         HTTP_GET,  handleNight);
   server.on("/update",        HTTP_POST, handleOTAResult, handleOTAUpload);
   server.on("/log",           HTTP_GET,  handleLogDownload);
   server.on("/clearlog",      HTTP_GET,  handleLogClear);

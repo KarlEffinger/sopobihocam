@@ -4,7 +4,7 @@
 // Kapselt XPowersLib (bewusst .cpp: kein Arduino-Autoprototyping).
 // Bietet nur einfache Typen nach außen (siehe config.h).
 //
-// Rails: ALDO1 1.8V (CAM DVDD), ALDO2 2.8V (CAM DVDD), ALDO4 3.0V (CAM AVDD)
+// Rails: ALDO1 1.2V (CAM DVDD), ALDO2 2.8V (CAM DOVDD), ALDO4 3.0V (CAM AVDD)
 //        ALDO3 = PIR, BLDO1 = Mikrofon (beide ungenutzt → aus)
 //        DCDC1 = ESP32-S3 + OLED → NIEMALS abschalten
 //        DCDC3 = 3.3V am 5-Pin-Erweiterungsstecker (IR-LED-Versorgung)
@@ -43,6 +43,7 @@ bool pmuInit() {
   pmu.setChargeTargetVoltage(XPOWERS_AXP2101_CHG_VOL_4V2);
   pmu.setChargerConstantCurr(XPOWERS_AXP2101_CHG_CUR_500MA);
   pmu.setVbusCurrentLimit(XPOWERS_AXP2101_VBUS_CUR_LIM_1000MA);
+  pmu.setChargingLedMode(XPOWERS_CHG_LED_CTRL_CHG);   // Lade-LED folgt dem Lader
 
   // Ungenutzte Peripherie aus: PIR (ALDO3, bewusst deaktiviert – nicht einsehbar verbaut), Mikrofon (BLDO1)
   pmu.disableALDO3();
@@ -65,9 +66,9 @@ bool pmuInit() {
 void pmuCameraPower(bool on) {
   if (!pmuOk) return;
   if (on) {
-    // Spannungen exakt wie LILYGO-Referenz (nicht ändern!)
-    pmu.setALDO1Voltage(1800);  pmu.enableALDO1();   // CAM DVDD
-    pmu.setALDO2Voltage(2800);  pmu.enableALDO2();   // CAM DVDD
+    // LILYGO-Referenz, außer DVDD: auf Datenblattwert des OV2640 gesenkt (Test gegen Zeilenrauschen)
+    pmu.setALDO1Voltage(1200);  pmu.enableALDO1();   // CAM DVDD (OV2640: 1,14-1,26 V; LILYGO: 1,8 V)
+    pmu.setALDO2Voltage(2800);  pmu.enableALDO2();   // CAM DOVDD
     pmu.setALDO4Voltage(3000);  pmu.enableALDO4();   // CAM AVDD
     delay(50);                  // Rails einschwingen lassen
   } else {

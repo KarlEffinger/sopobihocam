@@ -305,6 +305,8 @@
     <div id="info-bar">
       <span>&#128267; <span id="batt-val">--</span> V</span>
       <a id="cfg-link" href="#" target="_blank">&#9881; Konfiguration</a>
+      <button id="night-btn" class="btn btn-secondary" onclick="toggleNight()"
+        aria-pressed="false" style="display:none;padding:7px 18px;font-size:0.85em;">&#127769; Nachtsicht: Aus</button>
       <button class="btn btn-secondary" onclick="disconnectStream()"
         style="padding:7px 18px;font-size:0.85em;">&#x2715; Verlassen</button>
     </div>
@@ -330,22 +332,10 @@
       <label>Kamera-Adresse</label>
       <input id="cfg-host" type="text" inputmode="url"
         autocorrect="off" autocapitalize="off" spellcheck="false"
-        placeholder="sopobihocam.fritz.box">
+        placeholder="vogelhaus.fritz.box">
       <span class="hint">
         IP-Adresse oder Hostname der Kamera im Heimnetz.<br>
-        Beispiele: <em>192.168.178.50</em> oder <em>sopobihocam.fritz.box</em>
-      </span>
-    </div>
-
-    <div class="divider"></div>
-
-    <div class="form-group">
-      <label>Schlafintervall (Sekunden)</label>
-      <input id="cfg-sleep" type="number" inputmode="numeric"
-        min="10" max="3600" value="120">
-      <span class="hint">
-        Weckintervall der Kamera, wie in der Kamera-Konfiguration eingestellt.<br>
-        Wird für den Countdown-Ring verwendet. Standard: <em>120</em>
+        Beispiele: <em>192.168.178.50</em> oder <em>vogelhaus.fritz.box</em>
       </span>
     </div>
 
@@ -354,7 +344,7 @@
     <button class="btn btn-primary" onclick="saveSettings()"
       style="width:100%;padding:14px;">Speichern</button>
 
-    <div class="app-version">Sopobihocam App &nbsp;·&nbsp; v1.0</div>
+    <div class="app-version">Sopobihocam App &nbsp;·&nbsp; v1.2</div>
   </div>
 </div>
 
@@ -362,7 +352,14 @@
 <script>
 // ── Konfiguration aus localStorage ────────────────────────────────────────────
 var camHost  = localStorage.getItem('cam_host')  || '';
-var sleepIvl = parseInt(localStorage.getItem('sleep_ivl') || '120', 10);
+// Zuletzt von der Kamera gelesene Werte (sie schläft, während die App wartet)
+var camInfo  = loadCamInfo();
+
+function loadCamInfo() {
+  var def = { mode: null, sleep_interval: 60, sleep_start: null, sleep_end: null };
+  try { return Object.assign(def, JSON.parse(localStorage.getItem('cam_info') || '{}')); }
+  catch (e) { return def; }
+}
 
 // ── DOM-Referenzen ─────────────────────────────────────────────────────────────
 var ringTrack    = document.getElementById('ring-track');
@@ -379,10 +376,11 @@ var errorBanner  = document.getElementById('error-banner');
 var CIRC = 2 * Math.PI * 64;
 
 // ── State ──────────────────────────────────────────────────────────────────────
-var countdownVal   = sleepIvl;
+var countdownVal   = camInfo.sleep_interval;
 var countdownTimer = null;
 var battTimer      = null;
-var pinging        = false;
+var pingTimer      = null;
+var session        = 0;     // Zähler: Antworten alter Abfrageschleifen werden verworfen
 
 // ── App-Start ──────────────────────────────────────────────────────────────────
 window.addEventListener('DOMContentLoaded', function () {
@@ -400,7 +398,6 @@ window.addEventListener('DOMContentLoaded', function () {
 // ── Screens ────────────────────────────────────────────────────────────────────
 function showSettings() {
   document.getElementById('cfg-host').value  = camHost;
-  document.getElementById('cfg-sleep').value = sleepIvl;
   document.getElementById('screen-settings').classList.remove('hidden');
 }
 
@@ -409,26 +406,23 @@ function hideSettings() {
 }
 
 function saveSettings() {
-  var newHost  = document.getElementById('cfg-host').value.trim();
-  var newSleep = Math.max(10, parseInt(document.getElementById('cfg-sleep').value, 10) || 120);
+  var newHost = document.getElementById('cfg-host').value.trim();
 
   if (!newHost) {
     document.getElementById('cfg-host').focus();
     return;
   }
 
-  var hostChanged  = (newHost  !== camHost);
-  var sleepChanged = (newSleep !== sleepIvl);
-
-  camHost  = newHost;
-  sleepIvl = newSleep;
-  localStorage.setItem('cam_host',  camHost);
-  localStorage.setItem('sleep_ivl', String(sleepIvl));
+  var hostChanged = (newHost !== camHost);
+  camHost = newHost;
+  localStorage.setItem('cam_host', camHost);
 
   hideSettings();
   errorBanner.style.display = 'none';
 
-  if (hostChanged || sleepChanged) {
+  if (hostChanged) {
+    localStorage.removeItem('cam_info');   // Werte gehören zur alten Kamera
+    camInfo = loadCamInfo();
     stopSession();
     startSession();
   }
@@ -436,13 +430,19 @@ function saveSettings() {
 
 // ── Session (Countdown + Ping-Schleife) ────────────────────────────────────────
 function startSession() {
+  stopPing();
   reconnectBtn.style.display = 'none';
   startCountdown();
-  ping();
+  ping(session);
+}
+
+function stopPing() {
+  session++;
+  clearTimeout(pingTimer);
 }
 
 function stopSession() {
-  pinging = false;
+  stopPing();
   clearInterval(countdownTimer);
   clearInterval(battTimer);
   countdownTimer = null;
@@ -457,17 +457,37 @@ function stopSession() {
 
 // ── Countdown-Ring ─────────────────────────────────────────────────────────────
 function startCountdown() {
-  countdownVal = sleepIvl;
+  countdownVal = camInfo.sleep_interval;
   clearInterval(countdownTimer);
-
-  statusLine.textContent = 'Warte auf Kamera...';
-  updateRing(countdownVal);
+  showWaiting();
 
   countdownTimer = setInterval(function () {
     countdownVal--;
-    if (countdownVal <= 0) countdownVal = sleepIvl;
-    updateRing(countdownVal);
+    if (countdownVal <= 0) countdownVal = camInfo.sleep_interval;
+    showWaiting();
   }, 1000);
+}
+
+// Nachtruhe nach der Uhr dieses Geräts (gleiche Regel wie isNightTime() in der Firmware)
+function isNight() {
+  if (camInfo.sleep_start === null || camInfo.sleep_end === null) return false;
+  var h = new Date().getHours();
+  return h >= camInfo.sleep_end || h < camInfo.sleep_start;
+}
+
+// Ein Countdown nur, wenn die Kamera wirklich bald aufwacht. Gefragt wird trotzdem
+// weiter, damit ein Wecken per Wartungstaster erkannt wird.
+function showWaiting() {
+  if (camInfo.mode === 0) {
+    setRingIdle();
+    statusLine.textContent = 'Täglicher Modus: Kamera nur im Wartungsmodus erreichbar.';
+  } else if (isNight()) {
+    setRingIdle();
+    statusLine.textContent = 'Nachtruhe bis ' + camInfo.sleep_start + ' Uhr.';
+  } else {
+    updateRing(countdownVal);
+    statusLine.textContent = 'Warte auf Kamera...';
+  }
 }
 
 function stopCountdown() {
@@ -476,7 +496,7 @@ function stopCountdown() {
 }
 
 function updateRing(val) {
-  var fraction = Math.max(0, Math.min(1, val / sleepIvl));
+  var fraction = Math.max(0, Math.min(1, val / camInfo.sleep_interval));
   ringTrack.setAttribute('stroke-dashoffset', (CIRC * (1 - fraction)).toFixed(2));
   ringNum.textContent   = val > 0 ? String(val) : '…';
   ringLabel.textContent = 'Sekunden';
@@ -489,25 +509,22 @@ function setRingIdle() {
 }
 
 // ── Ping (prüft, ob Kamera wach ist) ──────────────────────────────────────────
-function ping() {
-  if (!camHost) return;
-  pinging = true;
+function ping(id) {
+  if (!camHost || id !== session) return;
+
+  function retry() {
+    if (id === session) pingTimer = setTimeout(function () { ping(id); }, 3000);
+  }
 
   fetch('http://' + camHost + ':81/jpg?' + Date.now(), {
     signal: AbortSignal.timeout(2000)
   })
   .then(function (r) {
-    if (!pinging) return;
-    if (r.ok) {
-      showStream();
-    } else {
-      setTimeout(ping, 3000);
-    }
+    if (id !== session) return;
+    if (r.ok) showStream();
+    else retry();
   })
-  .catch(function () {
-    if (!pinging) return;
-    setTimeout(ping, 3000);
-  });
+  .catch(retry);
 }
 
 // ── Stream ─────────────────────────────────────────────────────────────────────
@@ -524,6 +541,7 @@ function showStream() {
   streamImg.src = 'http://' + camHost + ':81/stream';
 
   fetchBattery();
+  clearInterval(battTimer);
   battTimer = setInterval(fetchBattery, 30000);
 
   streamImg.onerror = function () {
@@ -534,14 +552,13 @@ function showStream() {
     streamImg.style.display = 'none';
     infoBar.style.display   = 'none';
     waitingView.style.display = 'flex';
-    statusLine.textContent  = 'Verbindung getrennt, warte neu...';
     startCountdown();
-    setTimeout(ping, 3000);
+    var id = session;
+    pingTimer = setTimeout(function () { ping(id); }, 3000);
   };
 }
 
 function disconnectStream() {
-  pinging = false;
   stopSession();
   stopCountdown();
   setRingIdle();
@@ -552,8 +569,25 @@ function disconnectStream() {
 
 function reconnect() {
   reconnectBtn.style.display = 'none';
-  pinging = false;          // vorherige Ping-Kette abbrechen
   startSession();
+}
+
+// ── Nachtsicht ─────────────────────────────────────────────────────────────────
+var nightBtn = document.getElementById('night-btn');
+
+function showNight(on) {
+  nightBtn.style.display = 'inline-block';
+  nightBtn.setAttribute('aria-pressed', on);
+  nightBtn.innerHTML = '&#127769; Nachtsicht: ' + (on ? 'An' : 'Aus');
+  nightBtn.style.borderColor = on ? 'var(--green)' : '';
+}
+
+function toggleNight() {
+  var on = nightBtn.getAttribute('aria-pressed') !== 'true';
+  fetch('http://' + camHost + '/night?on=' + (on ? 1 : 0))
+    .then(function (r) { return r.json(); })
+    .then(function (d) { showNight(d.night); })
+    .catch(function () {});
 }
 
 // ── Akku ───────────────────────────────────────────────────────────────────────
@@ -562,6 +596,12 @@ function fetchBattery() {
     .then(function (r) { return r.json(); })
     .then(function (d) {
       document.getElementById('batt-val').textContent = d.voltage.toFixed(2);
+      if (typeof d.night === 'boolean') showNight(d.night);
+      if (d.sleep_interval) {   // erst ab der Firmware, die diese Werte liefert
+        camInfo = { mode: d.mode, sleep_interval: d.sleep_interval,
+                    sleep_start: d.sleep_start, sleep_end: d.sleep_end };
+        localStorage.setItem('cam_info', JSON.stringify(camInfo));
+      }
     })
     .catch(function () {});
 }

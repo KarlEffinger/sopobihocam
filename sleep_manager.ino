@@ -2,6 +2,68 @@
 // Sleep-Manager – Timer-basierter Deep Sleep
 // ============================================================
 
+#include <time.h>
+#ifdef WAKE_BTN_PIN
+#include <driver/rtc_io.h>
+
+// Für die Zeitkorrektur nach vorzeitigem Wecken per Taster
+RTC_DATA_ATTR time_t   rtc_sleep_started = 0;  // Systemzeit beim Einschlafen (läuft im Sleep weiter)
+RTC_DATA_ATTR uint32_t rtc_sleep_planned = 0;  // geplante Schlafdauer in s
+RTC_DATA_ATTR bool     rtc_maint_request = false;  // Taster wurde im Wachzustand gedrückt
+
+RTC_DATA_ATTR bool     rtc_btn_low_at_sleep = false;  // Kontakt war beim Einschlafen geschlossen
+
+static volatile bool wakeBtnLatched = false;
+static void IRAM_ATTR onWakeButton() { wakeBtnLatched = true; }
+#endif
+
+// Taster-Pin vom RTC- zurück in den Digitalbetrieb, Drücke ab jetzt merken
+void wakeButtonInit() {
+#ifdef WAKE_BTN_PIN
+  rtc_gpio_deinit(WAKE_BTN_PIN);
+  pinMode(WAKE_BTN_PIN, INPUT_PULLUP);
+  delay(2);                                    // Pull-up einschwingen lassen
+  // Ein schon beim Einschlafen geschlossener (hängender) Kontakt zählt nicht als neuer Druck
+  wakeBtnLatched = (digitalRead(WAKE_BTN_PIN) == LOW) && !rtc_btn_low_at_sleep;
+  attachInterrupt(WAKE_BTN_PIN, onWakeButton, FALLING);
+#endif
+}
+
+// true, wenn seit dem letzten Aufruf gedrückt wurde
+bool wakeButtonTaken() {
+#ifdef WAKE_BTN_PIN
+  if (wakeBtnLatched) { wakeBtnLatched = false; return true; }
+#endif
+  return false;
+}
+
+// true, wenn dieser Boot durch den Taster ausgelöst wurde (Wecken oder vorgemerkter Druck)
+bool wokenByButton() {
+#ifdef WAKE_BTN_PIN
+  return esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_EXT0 || rtc_maint_request;
+#else
+  return false;
+#endif
+}
+
+void clearMaintRequest() {
+#ifdef WAKE_BTN_PIN
+  rtc_maint_request = false;
+#endif
+}
+
+// Beim Einschlafen wurde die volle Schlafdauer verbucht. Hat der Taster früher geweckt,
+// den nicht verschlafenen Rest wieder abziehen. Vor syncNTP() aufrufen!
+void correctTimeAfterEarlyWake() {
+#ifdef WAKE_BTN_PIN
+  if (esp_sleep_get_wakeup_cause() != ESP_SLEEP_WAKEUP_EXT0) return;
+  time_t slept = time(nullptr) - rtc_sleep_started;
+  if (slept >= 0 && slept < (time_t)rtc_sleep_planned) {
+    rtc_ntp_accum_s -= rtc_sleep_planned - (uint32_t)slept;
+  }
+#endif
+}
+
 // Hilfsfunktion: Vergleich für qsort (wird auch in battery.ino verwendet)
 int cmpUint32(const void *a, const void *b) {
   uint32_t va = *(const uint32_t *)a;
@@ -39,11 +101,34 @@ static void shutdownAndSleep(uint32_t sleep_s) {
   digitalWrite(IR_LED_PIN, LOW);
 #endif
 
+#ifdef WAKE_BTN_PIN
+  // Taster während des Wachzustands gedrückt → nur kurz schlafen, dann Wartungsmodus
+  if (wakeButtonTaken()) {
+    rtc_maint_request = true;
+    sleep_s = 1;
+  }
+#endif
+
   // NTP-Zeitakkumulator: Sleep-Dauer + aktuelle Wake-Laufzeit erfassen
   rtc_ntp_accum_s += sleep_s + (uint32_t)(millis() / 1000);
 
   esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
   esp_sleep_enable_timer_wakeup((uint64_t)sleep_s * 1000000ULL);
+#ifdef WAKE_BTN_PIN
+  rtc_sleep_started = time(nullptr);
+  rtc_sleep_planned = sleep_s;
+  // Nur scharf schalten, wenn der Kontakt offen ist: sonst sofortiges Wiederaufwachen
+  // und bei hängendem Taster eine Endlosschleife, die den Akku leert.
+  detachInterrupt(WAKE_BTN_PIN);
+  rtc_btn_low_at_sleep = (digitalRead(WAKE_BTN_PIN) == LOW);
+  if (!rtc_btn_low_at_sleep) {
+    rtc_gpio_pullup_en(WAKE_BTN_PIN);      // 3V3 an der Leiste (DCDC3) ist im Sleep aus
+    rtc_gpio_pulldown_dis(WAKE_BTN_PIN);
+    esp_sleep_enable_ext0_wakeup(WAKE_BTN_PIN, 0);
+  } else {
+    logLine("[SLEEP] GPIO16 liegt auf GND – Taster-Wecken nicht aktiv\n");
+  }
+#endif
   Serial.flush();
   esp_deep_sleep_start();
 }

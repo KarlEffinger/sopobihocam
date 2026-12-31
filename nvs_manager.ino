@@ -30,6 +30,7 @@ void loadConfig() {
   cfg.imap_host          = prefs.getString("imap_host",    DEFAULT_IMAP_HOST);
   cfg.imap_port          = prefs.getUShort("imap_port",    DEFAULT_IMAP_PORT);
   cfg.imap_cmd           = prefs.getString("imap_cmd",     DEFAULT_IMAP_CMD);
+  cfg.night_mode         = prefs.getBool("night_mode",     false);
 
   prefs.end();
 
@@ -85,6 +86,14 @@ void saveMailSentFlag(bool sent) {
   cfg.mail_sent_flag = sent;
   prefs.begin(NVS_NAMESPACE, false);
   prefs.putBool("mail_sent", sent);
+  prefs.end();
+}
+
+// Nachtsicht speichern
+void saveNightMode(bool on) {
+  cfg.night_mode = on;
+  prefs.begin(NVS_NAMESPACE, false);
+  prefs.putBool("night_mode", on);
   prefs.end();
 }
 
