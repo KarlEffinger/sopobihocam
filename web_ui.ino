@@ -335,6 +335,7 @@ void handleBattery() {
               ",\"usb\":" + (pmuVbusPresent() ? "true" : "false") +
               // Für die Viewer-App: Countdown, Nachtruhe und Modus
               ",\"night\":" + (cfg.night_mode ? "true" : "false") +
+              ",\"ir\":" + (cfg.led_brightness > 0 ? "true" : "false") +
               ",\"mode\":" + String(cfg.mode) +
               ",\"sleep_interval\":" + String(cfg.sleep_interval_s) +
               ",\"sleep_start\":" + String(cfg.sleep_start_h) +
@@ -376,6 +377,7 @@ void handleLed() {
   uint8_t pct = (uint8_t)constrain(server.arg("brightness").toInt(), 0, 100);
   saveLedBrightness(pct);
   setLedWarmWhite(pct);
+  server.sendHeader("Access-Control-Allow-Origin", "*");   // auch von der Viewer-App aus
   server.send(200, "application/json",
               "{\"ok\":true,\"brightness\":" + String(pct) + "}");
 }

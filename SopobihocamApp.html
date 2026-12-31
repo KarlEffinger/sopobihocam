@@ -305,6 +305,8 @@
     <div id="info-bar">
       <span>&#128267; <span id="batt-val">--</span> V</span>
       <a id="cfg-link" href="#" target="_blank">&#9881; Konfiguration</a>
+      <button id="ir-btn" class="btn btn-secondary" onclick="toggleIr()"
+        aria-pressed="false" style="display:none;padding:7px 18px;font-size:0.85em;">&#128161; IR-Licht: Aus</button>
       <button id="night-btn" class="btn btn-secondary" onclick="toggleNight()"
         aria-pressed="false" style="display:none;padding:7px 18px;font-size:0.85em;">&#127769; Nachtsicht: Aus</button>
       <button class="btn btn-secondary" onclick="disconnectStream()"
@@ -344,7 +346,7 @@
     <button class="btn btn-primary" onclick="saveSettings()"
       style="width:100%;padding:14px;">Speichern</button>
 
-    <div class="app-version">Sopobihocam App &nbsp;·&nbsp; v1.2</div>
+    <div class="app-version">Sopobihocam App &nbsp;·&nbsp; v1.3</div>
   </div>
 </div>
 
@@ -590,6 +592,24 @@ function toggleNight() {
     .catch(function () {});
 }
 
+// ── IR-Licht ───────────────────────────────────────────────────────────────────
+var irBtn = document.getElementById('ir-btn');
+
+function showIr(on) {
+  irBtn.style.display = 'inline-block';
+  irBtn.setAttribute('aria-pressed', on);
+  irBtn.innerHTML = '&#128161; IR-Licht: ' + (on ? 'An' : 'Aus');
+  irBtn.style.borderColor = on ? 'var(--green)' : '';
+}
+
+function toggleIr() {
+  var on = irBtn.getAttribute('aria-pressed') !== 'true';
+  fetch('http://' + camHost + '/led?brightness=' + (on ? 100 : 0))
+    .then(function (r) { return r.json(); })
+    .then(function (d) { showIr(d.brightness > 0); })
+    .catch(function () {});
+}
+
 // ── Akku ───────────────────────────────────────────────────────────────────────
 function fetchBattery() {
   fetch('http://' + camHost + '/battery')
@@ -597,6 +617,7 @@ function fetchBattery() {
     .then(function (d) {
       document.getElementById('batt-val').textContent = d.voltage.toFixed(2);
       if (typeof d.night === 'boolean') showNight(d.night);
+      if (typeof d.ir === 'boolean') showIr(d.ir);
       if (d.sleep_interval) {   // erst ab der Firmware, die diese Werte liefert
         camInfo = { mode: d.mode, sleep_interval: d.sleep_interval,
                     sleep_start: d.sleep_start, sleep_end: d.sleep_end };

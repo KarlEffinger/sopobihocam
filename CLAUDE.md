@@ -96,7 +96,7 @@ NightSleep → wake at sleep_start_h (default 08:00), resets health_mail_sent_to
   - Low battery → always `enterNightSleep()` (prevents drain through 60s short cycles)
 - **NTP time management** (`time_manager.ino`): NTP sync via `configTzTime()` with CET/CEST timezone. Time survives deep sleep via two RTC variables: `rtc_ntp_unix_ts` (boot-normalized UTC timestamp) + `rtc_ntp_accum_s` (accumulated seconds across sleep cycles). Formula: `getEstimatedTime() = rtc_ntp_unix_ts + rtc_ntp_accum_s + millis()/1000`. **Wichtig:** ESP32-S3 interner RC-Oszillator driftet ±5% → bei 14h Nachtschlaf bis zu 42 Minuten. `syncNTP()` setzt Systemuhr vor dem SNTP-Start auf Epoche zurück, damit `getLocalTime()` auf die echte NTP-Antwort wartet (nicht die gedriftete RTC-Zeit akzeptiert).
 - **MJPEG streaming**: Port 81 `/stream` via `esp_http_server`, adaptive pacing (delay = 100ms − tTotal; if tSend > 60ms: delay += tSend; clamped 20–500ms). Sets `streamClientConnected=true` on connect, `false` on disconnect. Increments `rtc_conn_count`.
-- **JPEG snapshot**: Port 81 `/jpg` on same httpd instance as /stream. Used for browser live preview (JS polling in web UI) and liveness check in sopobihocam.html.
+- **JPEG snapshot**: Port 81 `/jpg` on same httpd instance as /stream. Used for browser live preview (JS polling in web UI) and liveness check in SopobihocamApp.html.
 - **Mail (SMTP)**: Warning when batt_v < batt_min_v; max 3 retries × 10s; mail_sent_flag in NVS prevents repeated sending; manual reset via web UI. SMTP connection test via web UI. Library: **ReadyMail 0.3.8** (Mobizt).
 - **Health-check mail** (`health_check.ino`): Daily status mail sent on first morning wake after sleep_start_h. Contains battery voltage + connection count. **HTML body** with battery voltage, connection count, current mode, and (only in mode 0) a `mailto:` link pre-filled with `cfg.imap_cmd` as subject → one click switches to active mode. Plain-text fallback always included. Optional JPEG snapshot attachment (`cfg.mail_snapshot`) and log file attachment (`cfg.mail_log`). RTC-persistent variables: `rtc_conn_count` (reset after successful send), `rtc_health_mail_sent_today` (reset in `prepareForNight()`). On failure: retries on next 60s/morning wake cycle.
 - **IMAP command receiver** (`imap_receiver.cpp`): In mode 0, after sending the health mail, connects to `cfg.imap_host:cfg.imap_port` (SSL, port 993, `ssl.setInsecure()`), authenticates with `cfg.mail_user`/`cfg.mail_pass`, selects INBOX, searches for UNSEEN messages with `cfg.imap_cmd` in subject, marks found UIDs as SEEN, returns true if found. No body fetch. On true: sets `cfg.mode=1`, calls `saveConfig()`, enters short deep sleep. IMAP credentials = same account as SMTP (Strato: imap.strato.de:993).
@@ -111,18 +111,15 @@ NightSleep → wake at sleep_start_h (default 08:00), resets health_mail_sent_to
 - `http://sopobihocam.fritz.box/` — configuration web UI (port 80)
 - `http://sopobihocam.fritz.box:81/stream` — MJPEG stream (browser direct)
 - `http://sopobihocam.fritz.box:81/jpg` — JPEG snapshot (liveness check, web UI preview)
-- `http://homeassistant.local:8123/local/sopobihocam.html` — viewer app (hosted on HA)
+- `http://krisha.fritz.box:8123/local/SopobihocamApp.html` — viewer app (hosted on HA)
 
 Note: /stream and /jpg share one httpd instance on port 81. During streaming the httpd task is blocked by the MJPEG while-loop; /jpg is only used before streaming starts (liveness check) and for the web UI preview.
 
-### sopobihocam.html (viewer app)
-Single-page app hosted on Home Assistant at `/config/www/sopobihocam.html`.
-- Uses `fetch()` to poll `/jpg` every 3s (2s timeout) to detect when camera wakes up
-- Shows countdown "Nächste Verbindung in spätestens X Sekunden" while waiting
-- On success: loads `/stream` in `<img>` tag, shows battery voltage (polls `/battery` every 30s), "⚙ Konfiguration" link, "✕ Verlassen" button
-- On stream disconnect: shows "↺ Wieder verbinden" button + restarts countdown
-- CAM_HOST configured as `sopobihocam.fritz.box`
-- fetch() works from HA origin because ESP sends `Access-Control-Allow-Origin: *`
+### SopobihocamApp.html (viewer app)
+Single-page app, abgelegt auf Home Assistant unter `/config/www/`, Aufruf `http://krisha.fritz.box:8123/local/SopobihocamApp.html` (mit `http`; `https` und `file://` zeigen kein Kamerabild).
+- Kamera-Adresse im Einstellungsbildschirm (localStorage, aktuell `vogelhaus.fritz.box`)
+- Fragt `/jpg` ab, bis die Kamera antwortet, zeigt dann `/stream`; liest alle 30 s `/battery` (Akku, Modus, Intervall, Nachtruhe, IR, Nachtsicht)
+- Schalter IR-Licht (`/led`) und Nachtsicht (`/night`), Link zur Konfiguration
 
 ### Libraries
 - `esp_camera.h`, `WiFi.h`, `WebServer.h`, `Preferences.h` (NVS), `ESPmDNS.h`, `LittleFS.h`, `Update.h` — ESP32 Arduino core 3.3.7
@@ -154,7 +151,7 @@ Single-page app hosted on Home Assistant at `/config/www/sopobihocam.html`.
 - Low battery always triggers long night sleep (prevents drain through short cycles)
 - PSRAM active (fqbn option: `PSRAM=opi`)
 - ReadyMail 0.3.8: battery warning mail, health mail (HTML+text), SMTP connection test, **IMAP inbox check**
-- Viewer app (`sopobihocam.html`) on HA with auto-reconnect, battery display, config link
+- Viewer app (`SopobihocamApp.html`) on HA with auto-reconnect, battery display, config link
 
 ### Not yet tested after last change (as of 2026-05-20)
 - IMAP connection to imap.strato.de (ReadyMail 0.3.8 IMAPClient API — verify against library headers before changing)
@@ -206,7 +203,7 @@ Two entry points: `enterDeepSleep()` (short, `cfg.sleep_interval_s`) and `enterN
 - `time_manager.ino` — NTP sync, RTC time accumulator, isNightTime(), secondsUntilMorning()
 - `health_check.ino` — daily morning health mail with optional snapshot/log
 - `logger.ino` — LittleFS ring buffer logger with HTTP endpoints
-- `sopobihocam.html` — viewer app (hosted on Home Assistant)
+- `SopobihocamApp.html` — viewer app (hosted on Home Assistant)
 
 ### Power consumption (measured)
 - Deep sleep: **~23mA** (camera module ~20mA not power-gatable + hardwired power LED ~3mA)
@@ -243,5 +240,6 @@ Board-Auswahl per `#define BOARD_LILYGO_TCAM_S3` / `BOARD_FREENOVE_S3_CAM` in `c
 - **Web-UI neu (2026-12-28)**: Tabs Live / Zeitplan / Mail / System, mobil zuerst, Hell/Dunkel per `prefers-color-scheme`, feste Speichern-Leiste (nicht auf „Live“). IR-Licht ist ein An/Aus-Schalter (`/led?brightness=0|100`). Live-Bildabfrage (`/jpg`) läuft nur, solange der Live-Tab sichtbar ist. Konfigurationswerte werden per `hesc()` maskiert. `/battery` liefert zusätzlich `percent`, `charging`, `usb`. `/save` lehnt „Aktiv ab ≥ Aktiv bis“ mit Fehlermeldung ab. AP-Modus bleibt 10 min wach (`AP_WAKE_MS`). Noch nicht im Browser getestet.
 - **Modus-Umschalter (2026-12-28)**: In der Web-UI (Zeitplan) ein Toggle „Täglich ↔ Intervall“ (`/setmode?mode=0|1`; „Intervall“ = bisher „aktiv“, NVS-Wert mode=1). BOOT-Taste lang (≥3 s) schaltet in beide Richtungen, wirkt nur bei laufender `loop()` (Intervall-Modus oder Wartungsfenster nach manuellem Reset/Einschalten, `serviceSession`). Mail-Texte (Health-Mail, mailto-Link) sagen ebenfalls „Intervall“; nur der Standard-Befehlsbetreff `sopobihocam:aktiv` (`DEFAULT_IMAP_CMD`) blieb unverändert, damit bereits gespeicherte Befehle gültig bleiben.
 - **Wartungsmodus (2026-12-30, ersetzt ältere Angaben zu Wartungsfenster/OLED-60-s oben)**: Start durch Taster GPIO16→GND (`WAKE_BTN_PIN`, ext0-Wake mit internem RTC-Pull-up; 3V3 an der Leiste ist im Sleep aus) oder Einschalten/Reset. Web-UI in beiden Modi, OLED nur hier (ganze Dauer). Ende frühestens nach 2 min (`MAINT_MIN_MS`) und erst ohne Web-Verbindung; dann Modus 0 → Nachtschlaf, Modus 1 → Deep Sleep bzw. Nachtschlaf. Nach Taster-Wecken keine Health-Mail. Druck im Wachzustand wird gemerkt. Bei niedrigem Akku kein Wartungsmodus. Am 2026-12-30 per USB (COM12) geflasht, Verhalten noch nicht getestet.
-- **Viewer (2026-12-30)**: `SopobihocamApp.html` ist die gepflegte Viewer-App (Kamera-Adresse einstellbar, aktuell `vogelhaus.fritz.box`). `/battery` liefert zusätzlich `mode`, `sleep_interval`, `sleep_start`, `sleep_end`; die App speichert sie und zeigt damit Countdown, Nachtruhe oder täglichen Modus. `sopobihocam.html` unverändert.
+- **Viewer (2026-12-30)**: `SopobihocamApp.html` ist die gepflegte Viewer-App (Kamera-Adresse einstellbar, aktuell `vogelhaus.fritz.box`). `/battery` liefert zusätzlich `mode`, `sleep_interval`, `sleep_start`, `sleep_end`; die App speichert sie und zeigt damit Countdown, Nachtruhe oder täglichen Modus. Die alte `sopobihocam.html` wurde am 2026-12-31 entfernt.
+- `/led` und `/night` senden CORS-Header; `/battery` liefert auch `ir` und `night`.
 - **Nachtsicht (2026-12-31)**: Schalter in Web-UI (Live) und App, `GET /night?on=0|1`, NVS `night_mode`. `applyNightMode()` setzt aec2 und 672 Leerzeilen (FLL/FLH) → etwa halbe Bildrate. Streifen im Dunkeln sind Verstärkerrauschen; DVDD (ALDO1) am 2026-12-31 von 1,8 auf 1,2 V gesenkt (Datenblattwert, weicht von LILYGO ab): Kamera läuft, Streifen nicht messbar besser. Nachtsicht hebt die Helligkeit um ca. 20 %, verringert die Streifen nicht.  Kameratakt XCLK 10 MHz (statt 20): Zeilenrauschen von ca. 3,0 auf 1,1 gesunken, beibehalten.

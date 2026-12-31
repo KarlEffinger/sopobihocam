@@ -2,7 +2,7 @@
 // Stream-Server – esp_http_server auf Port 81
 //
 // /stream : MJPEG-Livestream (hält Kamera wach solange verbunden)
-// /jpg    : JPEG-Snapshot   (Liveness-Check für sopobihocam.html)
+// /jpg    : JPEG-Snapshot   (Liveness-Check für SopobihocamApp.html)
 //
 // Als .cpp-Datei (nicht .ino), damit der Arduino-Preprocessor
 // keine falschen Auto-Prototypen für httpd_req_t generiert.
@@ -144,7 +144,7 @@ static esp_err_t mjpeg_stream_handler(httpd_req_t *req) {
   return res;
 }
 
-// GET /jpg – Einzelbild-Snapshot für Liveness-Check (sopobihocam.html)
+// GET /jpg – Einzelbild-Snapshot für Liveness-Check (SopobihocamApp.html)
 // und Live-Vorschau in der Web-UI
 static esp_err_t jpeg_snapshot_handler(httpd_req_t *req) {
   camera_fb_t *fb      = NULL;

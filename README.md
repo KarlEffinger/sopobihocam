@@ -21,7 +21,7 @@
 - **Diagnoseprotokoll**: LittleFS-Ringspeicher (32 KB), Zeitstempel mit NTP-Wanduhrzeit, herunterladbar über Web-UI
 - **OTA-Firmware-Update** direkt über den Browser mit Fortschrittsbalken
 - **mDNS**: erreichbar als `sopobihocam.local` und `sopobihocam.fritz.box`
-- **Viewer-App** für Home Assistant (`sopobihocam.html`): Countdown, Stream, Akkustand, Konfigurationslink
+- **Viewer-App** für Home Assistant (`SopobihocamApp.html`): Countdown, Stream, Akkustand, Konfigurationslink
 
 ---
 
@@ -88,7 +88,7 @@ Deep Sleep  → Aufwachen nach sleep_interval_s Sekunden
 | MJPEG-Stream | `http://sopobihocam.fritz.box:81/stream` |
 | JPEG-Snapshot | `http://sopobihocam.fritz.box:81/jpg` |
 | Akkuspannung (JSON) | `http://sopobihocam.fritz.box/battery` |
-| Viewer-App (Home Assistant) | `http://homeassistant.local:8123/local/sopobihocam.html` |
+| Viewer-App (Home Assistant) | `http://<home-assistant>:8123/local/SopobihocamApp.html` |
 
 ---
 
@@ -139,7 +139,7 @@ Binary danach unter `build\Sopobihocam.ino.bin` → Upload über Web-UI (System-
 | `nvs_manager.ino` | Preferences-basierte Konfiguration (laden/speichern) |
 | `logger.ino` | LittleFS-Ringspeicher-Logger mit HTTP-Endpoints |
 | `ir_led.ino` | LEDC-PWM für IR-LED |
-| `sopobihocam.html` | Viewer-App für Home Assistant |
+| `SopobihocamApp.html` | Viewer-App für Home Assistant |
 
 ---
 

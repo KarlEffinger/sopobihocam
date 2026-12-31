@@ -106,15 +106,17 @@ http://sopobihocam.fritz.box:81/stream
 ```
 
 ### Über die Viewer-App (Home Assistant)
-Die Datei `sopobihocam.html` auf Home Assistant unter `/config/www/` ablegen.  
-Aufruf: `http://homeassistant.local:8123/local/sopobihocam.html`
+Die Datei `SopobihocamApp.html` auf Home Assistant unter `/config/www/` ablegen.  
+Aufruf: `http://<home-assistant>:8123/local/SopobihocamApp.html`
+
+Mit `http` aufrufen, nicht mit `https` oder als lokale Datei, sonst bleibt das Bild leer.
 
 Die App:
-- Zeigt einen Countdown, solange die Kamera schläft; das **Schlafintervall** ist oben einstellbar (Standard: 120 s, bleibt nach Reload gespeichert)
-- Verbindet sich automatisch sobald die Kamera aufwacht
-- Zeigt Akkuspannung, Link zur Konfigurationsseite und „Verlassen"-Button
-- Benennt den Browser-Tab zu **„live - SoPoBiHoCam"** sobald der Stream läuft
-- Versucht nach einem Verbindungsabbruch automatisch neu zu verbinden
+- Beim ersten Start im Zahnrad-Menü die **Kamera-Adresse** eintragen
+- Zeigt Countdown, Nachtruhe oder „Täglicher Modus“, solange die Kamera schläft (Werte kommen aus der Kamera)
+- Verbindet sich automatisch, sobald die Kamera aufwacht
+- Zeigt Akkuspannung, Link zur Konfigurationsseite und „Verlassen“-Button
+- Schaltet **IR-Licht** und **Nachtsicht**
 
 ---
 
