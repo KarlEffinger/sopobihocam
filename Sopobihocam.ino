@@ -175,6 +175,15 @@ void setup() {
     syncNTP();
     oledMessage("Zeit synchronisiert");
 
+    // Die Schlafuhr (interner RC-Oszillator) kann vorgehen: Timer weckt dann vor
+    // sleep_start_h. Ohne Mail weiterschlafen, sonst kommt sie mehrfach.
+    if (cause == ESP_SLEEP_WAKEUP_TIMER && isNightTime()) {
+      logLine("[BOOT] Modus 0: zu früh aufgewacht – Rest der Nacht weiterschlafen\n");
+      if (cameraOk) esp_camera_deinit();
+      enterNightSleep();
+      return;
+    }
+
     // Morgen-Health-Mail senden (einmal pro Tag, enthält mailto-Umschalt-Link)
     logLine("[BOOT] Modus 0 – sende Health-Mail\n");
     oledMessage("Mail ...");

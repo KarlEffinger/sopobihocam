@@ -284,7 +284,7 @@ Die fertige Datei liegt danach unter `build\Sopobihocam.ino.bin`.
 - **Deep Sleep = kein COM-Port**: Vor einem USB-Upload die Kamera per GPIO16 wecken.
 - **Kein Passwort**: Weboberfläche und Stream sind für jeden im selben Netz offen. Keine Portfreigabe ins Internet einrichten.
 - **Zeit nach Stromausfall**: Nach vollständigem Stromverlust fehlt die Uhrzeit bis zur nächsten WLAN-Verbindung; so lange greift die Nachtruhe nicht.
-- **Uhr im Schlaf**: Der interne Taktgeber weicht um einige Prozent ab. Das Aufwachen am Morgen kann sich entsprechend verschieben.
+- **Uhr im Schlaf**: Der interne Taktgeber weicht um einige Prozent ab. Wacht die Kamera dadurch vor Beginn der aktiven Stunden auf, schläft sie ohne Status-Mail weiter. Geht die Uhr nach, kommt die Mail entsprechend später.
 - **Bilder im Dunkeln**: Es treten Streifen auf, vor allem in schwach beleuchteten Ecken. Mehr Licht hilft; Nachtsicht hellt auf, beseitigt die Streifen aber nicht.
 - **Kälte**: Der Akku hat keine Temperaturüberwachung (nicht unter 0 °C laden).
 - **Stromverbrauch**: Auf diesem Board noch nicht gemessen.
